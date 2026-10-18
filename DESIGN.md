@@ -217,6 +217,13 @@ Continuous, friendly rounding: 20px on inset groups and summary cards, 8px on ic
 - **Undo toast:** glass capsule above the tab bar for 4 seconds with a tinted "Undo" pill; used after every quick log.
 - **Tab badge:** red count bubble on the tab icon (List shows how many things to get).
 
+### Predictions
+- **Estimate caption:** when an amount is the app's guess, the row shows it as "About 1.3 L" with a small Caption "estimate" underneath; a guess at zero reads "Probably out" (only a person can say "All gone").
+- **Prediction card (item sheet):** Health-style card labelled "Prediction" with a sparkle glyph; Title 3 reason ("Should last until Thursday", "Won't last until next Sunday"), then a Subhead line on the learned rate ("One 2 L carton lasts you about 3 days, learned from 4 times").
+- **Confidence meter:** three small dots (filled = tint) plus words ("Rough guess", "Fairly sure", "Confident"); never dots alone.
+- **Quick check row:** item name with the app's guess on the right, then three equal capsule chips on control fill: "Plenty" (tint), "A little" (orange text), "None" (red text). Appears as "Quick check" on Today and "Check before you go" at the top of the List, at most five rows.
+- **List sections:** Buy soon, All gone, Running low, Won't last the week, Also getting; each row's subtitle is the plain-language reason.
+
 ### Sound and Motion Feedback
 - **Clicks:** warm synthesized "tock" (triangle wave, falling pitch, 1.8kHz low-pass, under 0.2s and 0.2 gain) on touch-down, so sound and press land on the same frame. `tap` for buttons, rows and cards; `select` for tabs and pickers; `tick` for stepper changes; a two-note `success` chime only when something is created, joined, or sent.
 - **Audio session:** ambient, so clicks follow the silent switch and never interrupt music. Per-phone on/off switch in Household ("Click Sounds").

@@ -1,0 +1,427 @@
+// Predictions: how fast each item gets used, how much is probably left, whether it lasts until the
+// next trip, and how much to buy. Deterministic statistics, no machine learning:
+//
+//  * Rate: Gamma-Poisson shrinkage. The household's starting guess ("one pack lasts N days") counts
+//    as about one and a half packages of evidence; every observed interval (count to count, count
+//    to "all gone", "lasted N days" reports) adds real evidence, recent weeks weighted more
+//    (35-day half-life, 7 days when usage clearly changed).
+//  * Estimate: the logged amount minus rate x days since anyone last touched the item.
+//  * Decisions: probabilities from the rate's uncertainty, a service level per item (essentials are
+//    kept more reliably), and a shelf-life cap so perishables are never overbought.
+import { activeEvents, foldStock, type InventoryEvent, type StockStatus } from './stock'
+import { addDays, dayOfWeek, WEEKDAY_NAMES, type IsoDate } from './schedule'
+import type { Importance, TrackingMode } from './staples'
+
+export type Confidence = 'low' | 'medium' | 'high'
+export type Advice = 'buy_soon' | 'trip' | 'check' | 'none'
+
+export interface ForecastItem {
+  id: string
+  minOnHand: number
+  lowLine: number
+  /** Base units in one package. */
+  packageQty: number
+  /** Starting guess: days one package lasts this household. */
+  priorDaysPerPackage: number
+  trackingMode: TrackingMode
+  importance: Importance
+  perishable: boolean
+  shelfLifeDays: number | null
+}
+
+export interface ForecastContext {
+  nowMs: number
+  today: IsoDate
+  /** Date of the next shopping trip (on or after today). */
+  nextTrip: IsoDate
+  /** Days the following cycle lasts (next trip to the one after). */
+  cycleDays: number
+}
+
+export interface Forecast {
+  /** Base units per day. */
+  rate: number
+  rateSource: 'guess' | 'learned'
+  /** How many observed intervals informed the rate. */
+  observations: number
+  usageChanged: 'up' | 'down' | null
+  /** Base units probably on hand now; null when nobody has said anything yet. */
+  estimate: number | null
+  /** True when the amount includes the app's guess of use since the last update. */
+  isEstimate: boolean
+  daysSinceUpdate: number | null
+  daysLeft: number | null
+  runOutDate: IsoDate | null
+  status: StockStatus
+  confidence: Confidence
+  /** Chance it lasts until the next trip. */
+  pLastsToTrip: number | null
+  advice: Advice
+  /** Packages to buy when advice is buy_soon or trip. */
+  packages: number
+  /** The pack count was held back so it won't spoil. */
+  cappedForShelfLife: boolean
+  /** One plain sentence explaining the advice. */
+  reason: string
+}
+
+const DAY = 86_400_000
+// The starting guess counts as about one and a half packages of evidence.
+const PRIOR_PACKS = 1.5
+const HALF_LIFE = 35
+const FAST_HALF_LIFE = 7
+
+const SERVICE: Record<Importance, number> = { essential: 0.92, normal: 0.8, optional: 0.65 }
+
+// ---------------------------------------------------------------------------------------------
+// Statistics helpers
+
+/** Standard normal CDF (Abramowitz-Stegun 7.1.26, error < 1.5e-7). */
+export function normalCdf(x: number): number {
+  const t = 1 / (1 + 0.3275911 * (Math.abs(x) / Math.SQRT2))
+  const y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-(x * x) / 2)
+  return x >= 0 ? (1 + y) / 2 : (1 - y) / 2
+}
+
+/** Inverse of normalCdf for the service levels we use (bisection; fine for 0.5-0.99). */
+export function normalQuantile(p: number): number {
+  let lo = -4
+  let hi = 4
+  for (let i = 0; i < 50; i++) {
+    const mid = (lo + hi) / 2
+    if (normalCdf(mid) < p) lo = mid
+    else hi = mid
+  }
+  return (lo + hi) / 2
+}
+
+// ---------------------------------------------------------------------------------------------
+// Learning the rate
+
+interface Observation {
+  /** Packages used. */
+  used: number
+  days: number
+  endMs: number
+  weight: number
+}
+
+function chronological(a: InventoryEvent, b: InventoryEvent): number {
+  return a.occurredAt.localeCompare(b.occurredAt) || a.recordedAt.localeCompare(b.recordedAt) || a.id.localeCompare(b.id)
+}
+
+/** Intervals where we know how much was used over how long. */
+export function observations(item: ForecastItem, events: InventoryEvent[], nowMs: number): Observation[] {
+  const pack = item.packageQty > 0 ? item.packageQty : 1
+  const obs: Observation[] = []
+  let anchor: { qty: number; ms: number } | null = null
+  let added = 0
+  let removed = 0
+  let usesSince = 0
+
+  const close = (qty: number, ms: number, weight: number) => {
+    if (!anchor) return
+    // Nothing in the house means nothing could be used: not evidence of slow usage.
+    if (anchor.qty + added - removed <= 0) return
+    const days = (ms - anchor.ms) / DAY
+    const used = anchor.qty + added - removed - qty
+    if (days >= 0.5 && used >= 0) obs.push({ used: used / pack, days, endMs: ms, weight })
+  }
+
+  for (const e of activeEvents(events).sort(chronological)) {
+    const ms = Date.parse(e.occurredAt)
+    const q = e.qtyBase ?? 0
+    switch (e.type) {
+      case 'count':
+        close(q, ms, 1)
+        anchor = { qty: q, ms }
+        added = removed = usesSince = 0
+        break
+      case 'empty':
+        // "All gone" is logged when someone notices, which can be after it ran out: a slight
+        // under-estimate of the rate. The app asks "when did it run out?" to keep this honest.
+        close(0, ms, 1)
+        anchor = { qty: 0, ms }
+        added = removed = usesSince = 0
+        break
+      case 'purchase':
+        if (anchor && anchor.qty + added - removed - usesSince <= 0) {
+          // Restocked from empty: time spent with none in the house is not usage time.
+          anchor = { qty: q, ms }
+          added = removed = usesSince = 0
+        } else if (anchor) {
+          added += q
+        }
+        break
+      case 'discard':
+        if (anchor) removed += q
+        break
+      case 'use':
+        if (anchor) usesSince += q
+        break
+      case 'lasted':
+        if (e.durationDays && e.durationDays > 0 && q > 0) obs.push({ used: q / pack, days: e.durationDays, endMs: ms, weight: 1.5 })
+        break
+      case 'low':
+      case 'void':
+        break
+    }
+  }
+
+  // Logged "used one" taps since the last count are a lower bound on use so far.
+  if (anchor && usesSince > 0) {
+    const days = (nowMs - anchor.ms) / DAY
+    if (days >= 1) obs.push({ used: usesSince / pack, days, endMs: nowMs, weight: 0.5 })
+  }
+  return obs
+}
+
+interface Rate {
+  packsPerDay: number
+  relSd: number
+  n: number
+  changed: 'up' | 'down' | null
+}
+
+function posterior(priorPacksPerDay: number, obs: Observation[], nowMs: number, halfLife: number) {
+  const priorDays = Math.min(21, Math.max(3, PRIOR_PACKS / priorPacksPerDay))
+  let alpha = priorPacksPerDay * priorDays
+  let beta = priorDays
+  for (const o of obs) {
+    const age = Math.max(0, (nowMs - o.endMs) / DAY)
+    const w = o.weight * Math.pow(0.5, age / halfLife)
+    alpha += w * o.used
+    beta += w * o.days
+  }
+  return { alpha, beta, mean: alpha / beta }
+}
+
+export function learnRate(item: ForecastItem, obs: Observation[], nowMs: number): Rate {
+  const prior = 1 / Math.max(0.25, item.priorDaysPerPackage)
+  let post = posterior(prior, obs, nowMs, HALF_LIFE)
+  let changed: Rate['changed'] = null
+
+  // Sudden change: the two latest intervals both disagree with the history before them by 2x.
+  if (obs.length >= 3) {
+    const sorted = [...obs].sort((a, b) => a.endMs - b.endMs)
+    const recent = sorted.slice(-2).map((o) => o.used / o.days)
+    const before = posterior(prior, sorted.slice(0, -2), nowMs, HALF_LIFE).mean
+    if (recent.every((r) => r > before * 2)) changed = 'up'
+    else if (recent.every((r) => r < before / 2)) changed = 'down'
+    if (changed) post = posterior(prior, obs, nowMs, FAST_HALF_LIFE)
+  }
+
+  // Spread between intervals (inconsistent items get wider bands).
+  const rates = obs.filter((o) => o.days >= 1).map((o) => o.used / o.days)
+  let cv = 0
+  if (rates.length >= 2) {
+    const mean = rates.reduce((s, r) => s + r, 0) / rates.length
+    const variance = rates.reduce((s, r) => s + (r - mean) ** 2, 0) / (rates.length - 1)
+    cv = mean > 0 ? Math.sqrt(variance) / mean : 0
+  }
+  // A bare starting guess is treated as roughly +/-50%, not wider: wide enough to ask about close
+  // calls, narrow enough not to double every shopping list on day one.
+  const relSd = Math.min(1.2, Math.max(0.12, Math.sqrt(1 / Math.max(post.alpha, 4) + cv * cv)))
+  return { packsPerDay: post.mean, relSd, n: obs.length, changed }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Forecast
+
+function weekdayOf(date: IsoDate): string {
+  return WEEKDAY_NAMES[dayOfWeek(date)] ?? date
+}
+
+export function forecastItem(item: ForecastItem, events: InventoryEvent[], ctx: ForecastContext): Forecast {
+  const pack = item.packageQty > 0 ? item.packageQty : 1
+  const mine = events.filter((e) => e.itemId === item.id)
+  const obs = observations(item, mine, ctx.nowMs)
+  const learned = learnRate(item, obs, ctx.nowMs)
+  const rate = learned.packsPerDay * pack
+  const stock = foldStock({ id: item.id, minOnHand: item.minOnHand, lowLine: item.lowLine }, mine)
+
+  // When did anyone last change the amount? Decay only the time since then.
+  const lastSignal = activeEvents(mine)
+    .filter((e) => e.type === 'count' || e.type === 'empty' || e.type === 'purchase' || e.type === 'use' || e.type === 'discard')
+    .reduce<number | null>((latest, e) => Math.max(latest ?? 0, Date.parse(e.occurredAt)), null)
+  const daysSinceUpdate = lastSignal === null ? null : Math.max(0, (ctx.nowMs - lastSignal) / DAY)
+
+  let estimate: number | null = null
+  let isEstimate = false
+  if (stock.qty !== null) {
+    const decay = rate * (daysSinceUpdate ?? 0)
+    estimate = Math.max(0, stock.qty - decay)
+    isEstimate = stock.qty > 0 && decay > pack * 0.05
+  }
+
+  // Status from the estimate. A guess reaching zero says "probably out" (low), never "out":
+  // only a person can say it's all gone.
+  let status: StockStatus
+  if (stock.qty === 0) status = 'out'
+  else if (stock.flaggedLow) status = 'low'
+  else if (estimate !== null && (estimate === 0 || (item.lowLine > 0 && estimate <= item.lowLine))) status = 'low'
+  else status = estimate === null ? 'unknown' : 'ok'
+
+  // Confidence: evidence, consistency, and how stale the estimate is.
+  const levels: Confidence[] = ['low', 'medium', 'high']
+  let level = learned.n === 0 ? 0 : learned.n < 3 ? 1 : 2
+  if (learned.relSd > 0.6) level -= 1
+  const packLife = rate > 0 ? pack / rate : Infinity
+  if (daysSinceUpdate !== null && daysSinceUpdate > Math.max(7, 1.5 * packLife)) level -= 1
+  if (estimate === null) level = 0
+  const confidence = levels[Math.max(0, Math.min(2, level))] ?? 'low'
+
+  const d = Math.max(0, daysBetweenIso(ctx.today, ctx.nextTrip))
+  const daysLeft = estimate !== null && rate > 0 ? estimate / rate : null
+  const runOutDate = daysLeft !== null && Number.isFinite(daysLeft) ? addDays(ctx.today, Math.floor(daysLeft)) : null
+
+  // Uncertainty in what's left at a horizon of h days.
+  const stockSd = (h: number) => {
+    const drift = rate * (daysSinceUpdate ?? 0) * learned.relSd * 0.5
+    const demand = rate * h * learned.relSd
+    return Math.sqrt(drift * drift + demand * demand) || 1e-9
+  }
+  const pAtLeast = (h: number, qty: number) => (estimate === null ? null : normalCdf((estimate - rate * h - qty) / stockSd(h)))
+
+  const pLastsToTrip = pAtLeast(d, 0)
+  const service = SERVICE[item.importance] - (item.perishable && (item.shelfLifeDays ?? 99) <= 7 ? 0.05 : 0)
+
+  // How much to buy: cover the cycle after the trip at this item's service level, plus the low line,
+  // minus what's probably left at the trip. Perishables are capped at what gets used before spoiling.
+  const projectedAtTrip = estimate === null ? 0 : Math.max(0, estimate - rate * d)
+  const cycleDemand = rate * ctx.cycleDays * (1 + normalQuantile(service) * learned.relSd)
+  // A hand-set minimum is kept in reserve; the household low line is a warning sign, not stock to hold.
+  const target = cycleDemand + item.minOnHand
+  const need = Math.max(0, target - projectedAtTrip)
+  let packages = Math.max(1, Math.ceil(need / pack - 0.15))
+  let cappedForShelfLife = false
+  if (item.perishable && item.shelfLifeDays) {
+    const usable = rate * item.shelfLifeDays - projectedAtTrip
+    const cap = Math.max(1, Math.floor(usable / pack + 0.15))
+    if (cap < packages) {
+      packages = cap
+      cappedForShelfLife = true
+    }
+  }
+
+  const decide = (r: number): Advice => {
+    if (estimate === null) return 'check'
+    if (status === 'out') return item.importance === 'essential' && d >= 2 ? 'buy_soon' : 'trip'
+    const sd = (h: number) => Math.sqrt((r * (daysSinceUpdate ?? 0) * learned.relSd * 0.5) ** 2 + (r * h * learned.relSd) ** 2) || 1e-9
+    // Likely gone a day (essentials) or two (others) before the trip: worth a run to the store.
+    const margin = item.importance === 'essential' ? 1 : 2
+    if (d >= margin + 1 && 1 - normalCdf((estimate - r * (d - margin)) / sd(d - margin)) >= 0.6) return 'buy_soon'
+    const atTrip = Math.max(0, estimate - r * d)
+    const demand = r * ctx.cycleDays * (1 + normalQuantile(service) * learned.relSd)
+    if (status === 'low' || atTrip < demand + item.minOnHand) return 'trip'
+    return 'none'
+  }
+
+  let advice = decide(rate)
+  // Ask a human when the evidence is thin and the answer flips within the plausible range.
+  // Not right after someone updated it, though: they just told us.
+  const recentlyTold = daysSinceUpdate !== null && daysSinceUpdate < 2
+  if (confidence === 'low' && !recentlyTold && advice !== 'buy_soon' && status !== 'out' && status !== 'low') {
+    if (decide(rate * 0.7) !== decide(rate * 1.4)) advice = 'check'
+  }
+  if (estimate !== null && confidence !== 'high' && daysSinceUpdate !== null && daysSinceUpdate > Math.max(14, 2 * packLife) && advice === 'none') {
+    advice = 'check'
+  }
+
+  const reason = explain({ advice, status, estimate, isEstimate, runOutDate, d, ctx, cappedForShelfLife, changed: learned.changed })
+
+  return {
+    rate,
+    rateSource: learned.n > 0 ? 'learned' : 'guess',
+    observations: learned.n,
+    usageChanged: learned.changed,
+    estimate,
+    isEstimate,
+    daysSinceUpdate,
+    daysLeft,
+    runOutDate,
+    status,
+    confidence,
+    pLastsToTrip,
+    advice,
+    packages,
+    cappedForShelfLife,
+    reason,
+  }
+}
+
+function daysBetweenIso(from: IsoDate, to: IsoDate): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY)
+}
+
+function explain(f: {
+  advice: Advice
+  status: StockStatus
+  estimate: number | null
+  isEstimate: boolean
+  runOutDate: IsoDate | null
+  d: number
+  ctx: ForecastContext
+  cappedForShelfLife: boolean
+  changed: 'up' | 'down' | null
+}): string {
+  const parts: string[] = []
+  const when = (date: IsoDate | null) => {
+    if (!date) return null
+    const days = daysBetweenIso(f.ctx.today, date)
+    if (days <= 0) return 'today'
+    if (days === 1) return 'tomorrow'
+    if (days < 7) return weekdayOf(date)
+    return `in about ${Math.round(days / 7)} week${days >= 10 ? 's' : ''}`
+  }
+  switch (f.advice) {
+    case 'check':
+      parts.push(f.estimate === null ? "Not sure how much is left" : 'Could go either way, a quick look helps')
+      break
+    case 'buy_soon':
+      parts.push(f.status === 'out' ? 'All gone, and the trip is a while away' : `Likely runs out ${when(f.runOutDate) ?? 'soon'}, before the trip`)
+      break
+    case 'trip':
+      if (f.status === 'out') parts.push('All gone')
+      else if (f.status === 'low') parts.push(f.isEstimate && f.estimate === 0 ? 'Probably out by now' : 'Running low')
+      else {
+        const following = addDays(f.ctx.nextTrip, f.ctx.cycleDays)
+        const far = daysBetweenIso(f.ctx.today, following) >= 7
+        parts.push(`Won't last until ${far ? 'next ' : ''}${weekdayOf(following)}`)
+      }
+      break
+    case 'none': {
+      const w = when(f.runOutDate)
+      parts.push(w ? `Should last until ${w}` : 'Plenty for now')
+      break
+    }
+  }
+  if (f.changed === 'up') parts.push('using more lately')
+  if (f.changed === 'down') parts.push('using less lately')
+  if (f.cappedForShelfLife) parts.push("kept small so it won't spoil")
+  return parts.join(', ')
+}
+
+export function forecastAll(items: ForecastItem[], events: InventoryEvent[], ctx: ForecastContext): Map<string, Forecast> {
+  const byItem = new Map<string, InventoryEvent[]>()
+  for (const e of events) {
+    const list = byItem.get(e.itemId)
+    if (list) list.push(e)
+    else byItem.set(e.itemId, [e])
+  }
+  return new Map(items.map((item) => [item.id, forecastItem(item, byItem.get(item.id) ?? [], ctx)]))
+}
+
+/** The few items worth a human glance: thin evidence where the answer matters most. */
+export function checkThese(items: { id: string; importance: Importance; archived: boolean }[], forecasts: Map<string, Forecast>, onList: Set<string>, limit = 5): string[] {
+  const rank: Record<Importance, number> = { essential: 0, normal: 1, optional: 2 }
+  return items
+    .filter((i) => !i.archived && !onList.has(i.id) && forecasts.get(i.id)?.advice === 'check')
+    .sort(
+      (a, b) =>
+        rank[a.importance] - rank[b.importance] ||
+        (forecasts.get(b.id)?.daysSinceUpdate ?? 99) - (forecasts.get(a.id)?.daysSinceUpdate ?? 99),
+    )
+    .slice(0, limit)
+    .map((i) => i.id)
+}

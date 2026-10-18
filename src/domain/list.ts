@@ -1,6 +1,8 @@
-// The grocery list is derived, never stored: items that are out or running low, plus what someone
-// pinned, minus what someone dismissed for this trip. One entry per item by construction.
+// The grocery list is derived, never stored: what's out or running low, what the predictions say
+// won't last, plus what someone pinned, minus what someone dismissed for this trip.
+// One entry per item by construction.
 import type { StockState } from './stock'
+import type { Forecast } from './forecast'
 
 export type OverrideAction = 'pin' | 'dismiss' | 'adjust'
 
@@ -10,7 +12,8 @@ export interface ListOverride {
   qtyPackages: number | null
 }
 
-export type ListReason = 'out' | 'low' | 'added'
+/** soon: buy before the trip · out / low: logged · predicted: won't last the next cycle · added: by hand */
+export type ListReason = 'soon' | 'out' | 'low' | 'predicted' | 'added'
 
 export interface ListEntry {
   itemId: string
@@ -18,6 +21,8 @@ export interface ListEntry {
   qtyPackages: number
   /** Someone changed the quantity by hand. */
   adjusted: boolean
+  /** Why it's on the list, in plain words (from the forecast when there is one). */
+  why: string | null
 }
 
 export interface ListItem {
@@ -26,9 +31,14 @@ export interface ListItem {
   archived: boolean
 }
 
-const REASON_ORDER: Record<ListReason, number> = { out: 0, low: 1, added: 2 }
+const REASON_ORDER: Record<ListReason, number> = { soon: 0, out: 1, low: 2, predicted: 3, added: 4 }
 
-export function deriveList(items: ListItem[], stock: Map<string, StockState>, overrides: ListOverride[]): ListEntry[] {
+export function deriveList(
+  items: ListItem[],
+  stock: Map<string, StockState>,
+  overrides: ListOverride[],
+  forecasts?: Map<string, Forecast>,
+): ListEntry[] {
   const byItem = new Map(overrides.map((o) => [o.itemId, o]))
   const entries: (ListEntry & { name: string })[] = []
 
@@ -36,12 +46,30 @@ export function deriveList(items: ListItem[], stock: Map<string, StockState>, ov
     if (item.archived) continue
     const override = byItem.get(item.id)
     if (override?.action === 'dismiss') continue
-    const status = stock.get(item.id)?.status
+    const f = forecasts?.get(item.id)
+    const status = f?.status ?? stock.get(item.id)?.status
     const reason: ListReason | null =
-      status === 'out' ? 'out' : status === 'low' ? 'low' : override?.action === 'pin' ? 'added' : null
+      f?.advice === 'buy_soon'
+        ? 'soon'
+        : status === 'out'
+          ? 'out'
+          : status === 'low'
+            ? 'low'
+            : f?.advice === 'trip'
+              ? 'predicted'
+              : override?.action === 'pin'
+                ? 'added'
+                : null
     if (!reason) continue
-    const qty = override?.qtyPackages ?? 1
-    entries.push({ itemId: item.id, reason, qtyPackages: qty, adjusted: override?.qtyPackages != null, name: item.name })
+    const suggested = reason === 'added' ? 1 : (f?.packages ?? 1)
+    entries.push({
+      itemId: item.id,
+      reason,
+      qtyPackages: override?.qtyPackages ?? suggested,
+      adjusted: override?.qtyPackages != null,
+      why: reason === 'added' ? null : (f?.reason ?? null),
+      name: item.name,
+    })
   }
 
   return entries

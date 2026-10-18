@@ -12,8 +12,9 @@ import { Cell, InsetGroup, StepperCell } from '../ui/ios/List'
 import { LargeTitleScreen } from '../ui/ios/Screen'
 import { Sheet } from '../ui/ios/Sheet'
 import { SwipeRow } from '../ui/ios/SwipeRow'
+import { CheckRow } from '../pantry/Prediction'
 
-const REASON_TEXT = { out: 'All gone', low: 'Running low', added: 'Added' } as const
+const REASON_TEXT: Record<ListEntry['reason'], string> = { soon: 'Buy soon', out: 'All gone', low: 'Running low', predicted: "Won't last the week", added: 'Added' }
 
 export function ListScreen({
   data,
@@ -22,6 +23,8 @@ export function ListScreen({
   onStartTrip,
   onReview,
   onNewItem,
+  onOpenItem,
+  onLogged,
 }: {
   data: HouseholdData
   ticked: Set<string>
@@ -29,6 +32,8 @@ export function ListScreen({
   onStartTrip: () => void
   onReview: () => void
   onNewItem: () => void
+  onOpenItem: (item: Item) => void
+  onLogged: (message: string, eventId: string | null) => void
 }) {
   const [editing, setEditing] = useState<ListEntry | null>(null)
   const [adding, setAdding] = useState(false)
@@ -56,6 +61,15 @@ export function ListScreen({
         Add to List
       </Button>
 
+      {!shopping && data.checks.length > 0 && (
+        <InsetGroup header="Check before you go" footer="The app isn't sure about these. A quick look keeps the list honest.">
+          {data.checks.map((id) => {
+            const item = data.itemById.get(id)
+            return item ? <CheckRow key={id} item={item} forecast={data.forecasts.get(id)} data={data} onOpen={() => onOpenItem(item)} onLogged={onLogged} /> : null
+          })}
+        </InsetGroup>
+      )}
+
       {data.ready && data.list.length === 0 && (
         <div className="flex flex-col items-center gap-3 rounded-group bg-surface px-6 py-8 text-center">
           <IconTile icon={ListChecks} color="green" size={56} />
@@ -81,7 +95,7 @@ export function ListScreen({
                     shopping ? (
                       <CheckMark checked={done} />
                     ) : (
-                      <StatusIcon status={entry.reason === 'added' ? 'unknown' : entry.reason} />
+                      <StatusIcon status={data.forecasts.get(item.id)?.status ?? 'unknown'} />
                     )
                   }
                   title={
@@ -90,7 +104,7 @@ export function ListScreen({
                       {shopping && <span className="sr-only">{done ? ', in the cart' : ', not yet'}</span>}
                     </span>
                   }
-                  subtitle={[REASON_TEXT[entry.reason], item.brand].filter(Boolean).join(' · ')}
+                  subtitle={[entry.why ?? REASON_TEXT[entry.reason], item.brand].filter(Boolean).join(' · ')}
                   detail={formatPackages(entry.qtyPackages, item.pkg)}
                   onClick={() => (shopping ? onToggle(item.id) : setEditing(entry))}
                 />
@@ -127,8 +141,8 @@ export function ListScreen({
 
 function groupEntries(data: HouseholdData, byStore: boolean): { title: string; entries: ListEntry[] }[] {
   if (!byStore) {
-    const order: ListEntry['reason'][] = ['out', 'low', 'added']
-    const titles = { out: 'All gone', low: 'Running low', added: 'Also getting' }
+    const order: ListEntry['reason'][] = ['soon', 'out', 'low', 'predicted', 'added']
+    const titles: Record<ListEntry['reason'], string> = { soon: 'Buy soon', out: 'All gone', low: 'Running low', predicted: "Won't last the week", added: 'Also getting' }
     return order.map((r) => ({ title: titles[r], entries: data.list.filter((e) => e.reason === r) })).filter((s) => s.entries.length)
   }
   const current = data.trip?.storeId ?? null
@@ -162,7 +176,13 @@ function EditEntrySheet({ entry, data, onClose }: { entry: ListEntry | null; dat
     >
       {item && live && (
         <>
-          <InsetGroup footer={live.reason === 'added' ? 'Added by hand.' : `On the list because it's ${REASON_TEXT[live.reason].toLowerCase()}.`}>
+          <InsetGroup
+            footer={
+              live.reason === 'added'
+                ? 'Added by hand.'
+                : `${live.why ?? REASON_TEXT[live.reason]}.${live.adjusted ? '' : ' The amount is the app’s suggestion; change it if you like.'}`
+            }
+          >
             <StepperCell
               label={item.pkg?.label ?? 'How many'}
               value={live.qtyPackages}

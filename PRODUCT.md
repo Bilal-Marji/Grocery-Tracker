@@ -32,8 +32,9 @@ A household inventory that estimates itself between signals: it learns how fast 
 ## Capabilities and Constraints
 
 - Shipped (Phase 0): email + password sign-in (no public sign-up), create or join a household, next-shopping-day display, member invites.
-- Next (Phase 1): item setup, one-tap logging (used one, running low, finished, bought, exact count), inventory by location, living grocery list with manual add/remove/quantity, shopping mode, undo, live sync between phones.
-- Later: consumption-rate learning, "will it last until the trip" predictions with confidence, a short "check these" list, perishability caps.
+- Shipped (Phase 1): item setup, one-tap logging (used one, running low, finished, bought, exact count), inventory by location, living grocery list with manual add/remove/quantity, shopping mode, undo, live sync between phones.
+- Shipped (Phase 2): learned usage rates (starting guess per item, asked once with a smart-default option), day-by-day estimates for roughly-tracked items (labelled as estimates), "will it last until the trip" with confidence, a "Buy soon" section, suggested amounts with shelf-life caps, and a short "check these" list on Today and the List.
+- Later: price comparison across stores, reminders.
 - Default package sizes are common Canadian sizes (dozen eggs, 454 g butter, 2 L milk), always editable.
 - Features will be added over time; the design system must extend without a redesign.
 - Stack: React + Vite + TypeScript + Tailwind, Supabase backend, Cloudflare static hosting.

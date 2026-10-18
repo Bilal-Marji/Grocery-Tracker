@@ -16,11 +16,15 @@ export function formatBase(qty: number, unit: BaseUnit): string {
   return trim(qty)
 }
 
-/** Stock on hand in friendly words, e.g. "About 1 carton" or "7 left". */
-export function formatOnHand(qty: number | null, unit: BaseUnit, pkg: PackageInfo | null): string {
+/**
+ * Stock on hand in friendly words, e.g. "About 1 × 2 L carton" or "7 left".
+ * `estimated` marks the app's own guess: whole counts become "About 6 left", and a guess at zero
+ * reads "Probably out" (only a person can say "All gone").
+ */
+export function formatOnHand(qty: number | null, unit: BaseUnit, pkg: PackageInfo | null, estimated = false): string {
   if (qty === null) return 'Not sure yet'
-  if (qty === 0) return 'All gone'
-  if (unit === 'count') return `${trim(qty)} left`
+  if (qty <= 0) return estimated ? 'Probably out' : 'All gone'
+  if (unit === 'count') return estimated ? `About ${Math.max(1, Math.round(qty))} left` : `${trim(qty)} left`
   if (pkg && pkg.qty > 0) {
     const packs = Math.round((qty / pkg.qty) * 2) / 2
     if (packs >= 1) return `About ${trim(packs)} × ${pkg.label}`

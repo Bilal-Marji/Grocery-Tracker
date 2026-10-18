@@ -1,19 +1,38 @@
 import { useEffect, useState } from 'react'
 import type { NewItem } from '../data/useHouseholdData'
+import { describeDays, LASTS_CHOICES, smartDaysPerPackage } from '../domain/priors'
 import { STAPLES, type StapleTemplate } from '../domain/staples'
 import { Button } from '../ui/ios/Button'
 import { CheckCircle, Segmented } from '../ui/ios/Controls'
-import { InsetGroup } from '../ui/ios/List'
+import { InsetGroup, PickerCell } from '../ui/ios/List'
 import { Sheet } from '../ui/ios/Sheet'
 import { playSound } from '../lib/sound'
 
 type Initial = NewItem['initial']
+type Step = 'pick' | 'state' | 'lasts'
 
-/** First-run setup: pick the household's staples, then say roughly what's in the house today. */
-export function StaplesSheet({ open, onClose, onAdd }: { open: boolean; onClose: () => void; onAdd: (items: NewItem[]) => Promise<boolean> }) {
-  const [step, setStep] = useState<'pick' | 'state'>('pick')
+const TITLES: Record<Step, string> = { pick: 'Your Staples', state: 'What You Have', lasts: 'How Long Things Last' }
+
+/**
+ * First-run setup: pick the household's staples, say roughly what's in the house today, then how
+ * long one of each usually lasts (or take the smart guesses with one tap).
+ */
+export function StaplesSheet({
+  open,
+  onClose,
+  onAdd,
+  peopleCount,
+}: {
+  open: boolean
+  onClose: () => void
+  onAdd: (items: NewItem[]) => Promise<boolean>
+  peopleCount: number
+}) {
+  const [step, setStep] = useState<Step>('pick')
   const [picked, setPicked] = useState<Set<string>>(() => new Set(STAPLES.map((s) => s.key)))
   const [initial, setInitial] = useState<Record<string, Initial>>({})
+  /** Days one package lasts, per staple; missing = smart guess. */
+  const [lasts, setLasts] = useState<Record<string, number>>({})
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -25,6 +44,7 @@ export function StaplesSheet({ open, onClose, onAdd }: { open: boolean; onClose:
 
   const groups = [...new Set(STAPLES.map((s) => s.group))]
   const chosen = STAPLES.filter((s) => picked.has(s.key))
+  const smart = (s: StapleTemplate) => smartDaysPerPackage({ name: s.name, baseUnit: s.baseUnit, perishable: s.perishable, shelfLifeDays: s.shelfLifeDays }, peopleCount)
 
   const toggle = (key: string) =>
     setPicked((prev) => {
@@ -34,33 +54,34 @@ export function StaplesSheet({ open, onClose, onAdd }: { open: boolean; onClose:
       return next
     })
 
-  async function finish() {
+  async function finish(useSmart: boolean) {
     setBusy(true)
-    const ok = await onAdd(chosen.map((s) => toNewItem(s, initial[s.key] ?? 'have')))
+    const ok = await onAdd(chosen.map((s) => toNewItem(s, initial[s.key] ?? 'have', useSmart ? null : (lasts[s.key] ?? null))))
     setBusy(false)
     if (!ok) return // the pantry screen shows what went wrong
     playSound('success')
     onClose()
   }
 
+  const back = step === 'lasts' ? 'state' : 'pick'
   return (
     <Sheet
       open={open}
       onClose={onClose}
-      title={step === 'pick' ? 'Your Staples' : 'What You Have'}
+      title={TITLES[step]}
       leading={
         step === 'pick' ? (
           <Button variant="plain" onClick={onClose}>
             Cancel
           </Button>
         ) : (
-          <Button variant="plain" onClick={() => setStep('pick')}>
+          <Button variant="plain" onClick={() => setStep(back)}>
             Back
           </Button>
         )
       }
     >
-      {step === 'pick' ? (
+      {step === 'pick' && (
         <>
           <p className="-mb-4 px-1 text-subhead text-label-2">Tick the things you buy most weeks. You can add anything else later.</p>
           {groups.map((group) => (
@@ -80,7 +101,9 @@ export function StaplesSheet({ open, onClose, onAdd }: { open: boolean; onClose:
             {chosen.length === 0 ? 'Pick at least one' : `Next: ${chosen.length} item${chosen.length === 1 ? '' : 's'}`}
           </Button>
         </>
-      ) : (
+      )}
+
+      {step === 'state' && (
         <>
           <p className="-mb-4 px-1 text-subhead text-label-2">A rough idea is perfect. This is what keeps you from checking the fridge later.</p>
           <InsetGroup>
@@ -102,7 +125,40 @@ export function StaplesSheet({ open, onClose, onAdd }: { open: boolean; onClose:
               </div>
             ))}
           </InsetGroup>
-          <Button busy={busy} busyLabel="Stocking the pantry…" onClick={() => void finish()}>
+          <Button onClick={() => setStep('lasts')}>Next</Button>
+        </>
+      )}
+
+      {step === 'lasts' && (
+        <>
+          <p className="-mb-4 px-1 text-subhead text-label-2">
+            For your household of {peopleCount}, how long does one usually last? This is just a starting point; the app learns from what you log.
+          </p>
+          <Button variant="tinted" busy={busy} busyLabel="Stocking the pantry…" onClick={() => void finish(true)}>
+            Use Smart Guesses for All
+          </Button>
+          <InsetGroup header="Or set them yourself">
+            {chosen.map((s) => (
+              <PickerCell
+                key={s.key}
+                label={`${s.name} (${s.packageLabel})`}
+                value={lasts[s.key] ?? 0}
+                options={[
+                  { value: 0, label: `Smart: ${describeDays(smart(s)).replace('about ', '')}` },
+                  ...LASTS_CHOICES.map((n) => ({ value: n, label: describeDays(n).replace('about ', '') })),
+                ]}
+                onChange={(v) =>
+                  setLasts((prev) => {
+                    const next = { ...prev }
+                    if (v === 0) delete next[s.key]
+                    else next[s.key] = v
+                    return next
+                  })
+                }
+              />
+            ))}
+          </InsetGroup>
+          <Button busy={busy} busyLabel="Stocking the pantry…" onClick={() => void finish(false)}>
             Add to Pantry
           </Button>
         </>
@@ -111,7 +167,7 @@ export function StaplesSheet({ open, onClose, onAdd }: { open: boolean; onClose:
   )
 }
 
-function toNewItem(s: StapleTemplate, initial: Initial): NewItem {
+function toNewItem(s: StapleTemplate, initial: Initial, priorDays: number | null): NewItem {
   return {
     name: s.name,
     brand: null,
@@ -124,6 +180,7 @@ function toNewItem(s: StapleTemplate, initial: Initial): NewItem {
     shelfLifeDays: s.shelfLifeDays,
     packageLabel: s.packageLabel,
     packageQty: s.packageQty,
+    priorDaysPerPackage: priorDays,
     initial,
   }
 }

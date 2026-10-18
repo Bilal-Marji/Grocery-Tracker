@@ -1,6 +1,8 @@
 // Row shapes from Supabase, mapped to the app's domain types.
 import type { InventoryEvent, EventType, StockItem } from '../domain/stock'
 import { householdLowLine } from '../domain/lowLine'
+import { smartDaysPerPackage } from '../domain/priors'
+import type { ForecastItem } from '../domain/forecast'
 import type { OverrideAction } from '../domain/list'
 import type { BaseUnit, Importance, Location, TrackingMode } from '../domain/staples'
 import type { PackageInfo } from '../domain/format'
@@ -23,6 +25,8 @@ export interface Item {
   perishable: boolean
   shelfLifeDays: number | null
   minOnHand: number
+  /** Starting guess: days one package lasts (null = smart default). */
+  priorDaysPerPackage: number | null
   archived: boolean
   pkg: (PackageInfo & { id: string }) | null
 }
@@ -53,6 +57,7 @@ export interface ItemRow {
   perishable: boolean
   shelf_life_days: number | null
   min_on_hand: number | string
+  prior_days_per_package: number | string | null
   archived_at: string | null
   package_size: { id: string; label: string; base_qty: number | string; is_default: boolean }[]
 }
@@ -71,6 +76,7 @@ export function toItem(r: ItemRow): Item {
     perishable: r.perishable,
     shelfLifeDays: r.shelf_life_days,
     minOnHand: Number(r.min_on_hand),
+    priorDaysPerPackage: r.prior_days_per_package == null ? null : Number(r.prior_days_per_package),
     archived: r.archived_at !== null,
     pkg: pkg ? { id: pkg.id, label: pkg.label, qty: Number(pkg.base_qty) } : null,
   }
@@ -85,6 +91,7 @@ export interface EventRow {
   recorded_at: string
   member_id: string | null
   voids_event_id: string | null
+  duration_days?: number | string | null
 }
 
 export function toEvent(r: EventRow): InventoryEvent {
@@ -97,6 +104,7 @@ export function toEvent(r: EventRow): InventoryEvent {
     recordedAt: r.recorded_at,
     memberId: r.member_id,
     voidsEventId: r.voids_event_id,
+    durationDays: r.duration_days == null ? null : Number(r.duration_days),
   }
 }
 
@@ -113,4 +121,24 @@ export function lowLineOf(item: Item, peopleCount: number): number {
 /** Stock fold inputs, with the household-sized running-low line. */
 export function stockItems(items: Item[], peopleCount: number): StockItem[] {
   return items.map((i) => ({ id: i.id, minOnHand: i.minOnHand, lowLine: lowLineOf(i, peopleCount) }))
+}
+
+/** The starting guess for this item: the household's answer, or the smart default. */
+export function priorDaysOf(item: Item, peopleCount: number): number {
+  return item.priorDaysPerPackage ?? smartDaysPerPackage(item, peopleCount)
+}
+
+/** Forecast inputs, sized to the household. */
+export function forecastItems(items: Item[], peopleCount: number): ForecastItem[] {
+  return items.map((i) => ({
+    id: i.id,
+    minOnHand: i.minOnHand,
+    lowLine: lowLineOf(i, peopleCount),
+    packageQty: packageQty(i),
+    priorDaysPerPackage: priorDaysOf(i, peopleCount),
+    trackingMode: i.trackingMode,
+    importance: i.importance,
+    perishable: i.perishable,
+    shelfLifeDays: i.shelfLifeDays,
+  }))
 }

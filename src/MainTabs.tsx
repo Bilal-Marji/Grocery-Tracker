@@ -97,6 +97,8 @@ export function MainTabs({
           onOpenList={() => select('list')}
           onOpenPantry={() => select('pantry')}
           onStartTrip={() => setStartTrip(true)}
+          onOpenItem={setOpenItem}
+          onLogged={onLogged}
         />
       )}
       {tab === 'list' && (
@@ -107,6 +109,8 @@ export function MainTabs({
           onStartTrip={() => setStartTrip(true)}
           onReview={() => setReview(true)}
           onNewItem={() => setFormItem('new')}
+          onOpenItem={setOpenItem}
+          onLogged={onLogged}
         />
       )}
       {tab === 'pantry' && (
@@ -143,6 +147,7 @@ export function MainTabs({
         stores={data.stores}
         onClose={() => setFormItem(null)}
         onAddStore={data.addStore}
+        peopleCount={membership.peopleCount}
         onSave={async (value) => {
           if (formItem === 'new' || formItem === null) {
             const ok = await data.addItems([value])
@@ -152,7 +157,7 @@ export function MainTabs({
           }
         }}
       />
-      <StaplesSheet open={staples} onClose={() => setStaples(false)} onAdd={data.addItems} />
+      <StaplesSheet open={staples} onClose={() => setStaples(false)} onAdd={data.addItems} peopleCount={membership.peopleCount} />
       <StartTripSheet
         open={startTrip}
         data={data}

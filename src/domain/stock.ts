@@ -13,6 +13,8 @@ export interface InventoryEvent {
   recordedAt: string
   memberId: string | null
   voidsEventId: string | null
+  /** Only on 'lasted' reports: how many days the amount lasted. */
+  durationDays?: number | null
 }
 
 export type StockStatus = 'unknown' | 'ok' | 'low' | 'out'

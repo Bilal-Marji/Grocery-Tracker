@@ -7,6 +7,7 @@ import { Segmented } from '../ui/ios/Controls'
 import { InlineError } from '../ui/ios/Feedback'
 import { InsetGroup, PickerCell, StepperCell, SwitchCell, TextFieldCell } from '../ui/ios/List'
 import { Sheet } from '../ui/ios/Sheet'
+import { describeDays, LASTS_CHOICES, smartDaysPerPackage } from '../domain/priors'
 
 const ADD_STORE = '__add_store__'
 const ANY_STORE = ''
@@ -21,6 +22,8 @@ interface Draft {
   importance: Importance
   perishable: boolean
   shelfLifeDays: number
+  /** Days one package usually lasts; 0 = smart guess. */
+  priorDays: number
   packageLabel: string
   packageQty: string
   initial: NewItem['initial']
@@ -37,6 +40,7 @@ function draftFrom(item: Item | null): Draft {
     importance: item?.importance ?? 'normal',
     perishable: item?.perishable ?? true,
     shelfLifeDays: item?.shelfLifeDays ?? 7,
+    priorDays: item?.priorDaysPerPackage ?? 0,
     packageLabel: item?.pkg?.label ?? '',
     packageQty: String(item?.pkg?.qty ?? 1),
     initial: 'have',
@@ -51,6 +55,7 @@ export function ItemFormSheet({
   onClose,
   onSave,
   onAddStore,
+  peopleCount,
 }: {
   open: boolean
   item: Item | null
@@ -58,6 +63,7 @@ export function ItemFormSheet({
   onClose: () => void
   onSave: (value: NewItem) => Promise<unknown>
   onAddStore: (name: string) => Promise<Store | null>
+  peopleCount: number
 }) {
   const [d, setD] = useState<Draft>(() => draftFrom(item))
   const [newStore, setNewStore] = useState<string | null>(null)
@@ -90,6 +96,7 @@ export function ItemFormSheet({
       importance: d.importance,
       perishable: d.perishable,
       shelfLifeDays: d.perishable ? d.shelfLifeDays : null,
+      priorDaysPerPackage: d.priorDays === 0 ? null : d.priorDays,
       packageLabel: d.packageLabel || (d.baseUnit === 'count' && qty === 1 ? d.name : 'Pack'),
       packageQty: qty,
       initial: d.initial,
@@ -194,6 +201,28 @@ export function ItemFormSheet({
         <SwitchCell label="Goes Off" subtitle="Milk, bread, fruit…" checked={d.perishable} onChange={(v) => set('perishable', v)} />
         {d.perishable && (
           <StepperCell label="Keeps For" value={d.shelfLifeDays} min={1} max={365} onChange={(v) => set('shelfLifeDays', v)} format={(n) => `${n} day${n === 1 ? '' : 's'}`} />
+        )}
+      </InsetGroup>
+
+      <InsetGroup
+        header="How long does one usually last?"
+        footer={`For your household of ${peopleCount}. The app starts from this and then learns from what you log. Not sure? Use the smart guess.`}
+      >
+        <PickerCell
+          label="One Lasts"
+          value={d.priorDays}
+          options={[
+            { value: 0, label: `Smart: ${describeDays(smartDaysPerPackage({ name: d.name, baseUnit: d.baseUnit, perishable: d.perishable, shelfLifeDays: d.perishable ? d.shelfLifeDays : null }, peopleCount)).replace('about ', '')}` },
+            ...LASTS_CHOICES.map((n) => ({ value: n, label: describeDays(n).replace('about ', '') })),
+          ]}
+          onChange={(v) => set('priorDays', v)}
+        />
+        {d.priorDays !== 0 && (
+          <div className="px-4 py-2">
+            <Button variant="plain" onClick={() => set('priorDays', 0)}>
+              Use Smart Guess Instead
+            </Button>
+          </div>
         )}
       </InsetGroup>
 

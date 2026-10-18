@@ -1,26 +1,31 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CircleAlert, CircleMinus, Minus, ShoppingBag } from 'lucide-react'
+import { CircleAlert, CircleMinus, Minus, ShoppingBag, Sparkles } from 'lucide-react'
 import type { HouseholdData } from '../data/useHouseholdData'
-import { lowLineOf, packageQty, type Item } from '../data/model'
+import { lowLineOf, packageQty, priorDaysOf, type Item } from '../data/model'
 import { activeEvents, type InventoryEvent } from '../domain/stock'
 import { formatBase, formatOnHand, formatPackages } from '../domain/format'
+import { describeDays, LASTS_CHOICES, smartDaysPerPackage } from '../domain/priors'
 import { LOCATION_LABEL } from '../domain/staples'
 import type { Member } from '../household/api'
 import { playSound } from '../lib/sound'
 import { Button } from '../ui/ios/Button'
 import { ActionTile, StatusIcon, statusClass, statusText } from '../ui/ios/Controls'
-import { Cell, InsetGroup, StepperCell } from '../ui/ios/List'
+import { Cell, InsetGroup, PickerCell, StepperCell } from '../ui/ios/List'
 import { Sheet } from '../ui/ios/Sheet'
+import { SummaryCard } from '../ui/ios/SummaryCard'
+import { ConfidenceMeter } from './Prediction'
 
 const EVENT_LABEL: Record<string, string> = {
   purchase: 'Bought',
   use: 'Used',
   discard: 'Threw out',
   count: 'Counted',
-  empty: 'Finished',
+  empty: 'Ran out',
   low: 'Running low',
   lasted: 'Lasted',
 }
+
+const DAY = 86_400_000
 
 function ago(iso: string): string {
   const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
@@ -32,7 +37,7 @@ function ago(iso: string): string {
   return days === 1 ? 'yesterday' : `${days} days ago`
 }
 
-/** Everything about one item: quick actions, an exact count, the list, and recent history with undo. */
+/** Everything about one item: its prediction, quick actions, an exact count, teaching the app, the list, history. */
 export function ItemSheet({
   item,
   data,
@@ -53,23 +58,28 @@ export function ItemSheet({
   onLogged: (message: string, eventId: string | null) => void
 }) {
   const [count, setCount] = useState(1)
+  const [lastedDays, setLastedDays] = useState(3)
+  const [askWhen, setAskWhen] = useState(false)
   const [shown, setShown] = useState<Item | null>(item)
   useEffect(() => {
     if (item) setShown(item)
   }, [item])
 
   const current = shown ? (data.itemById.get(shown.id) ?? shown) : null
-  const stock = current ? data.stock.get(current.id) : undefined
+  const forecast = current ? data.forecasts.get(current.id) : undefined
   const pkg = current ? packageQty(current) : 1
   const counted = current?.trackingMode === 'counted' || current?.baseUnit === 'count'
 
-  // Start the exact-count stepper at the current amount each time a different item opens.
+  // Reset the per-item controls each time a different item opens.
   const openedId = item?.id
   useEffect(() => {
     if (!item) return
-    const q = data.stock.get(item.id)?.qty ?? 0
+    const f = data.forecasts.get(item.id)
+    const q = f?.estimate ?? 0
     const isCounted = item.trackingMode === 'counted' || item.baseUnit === 'count'
     setCount(isCounted ? Math.round(q) : Math.round((q / packageQty(item)) * 2) / 2)
+    setLastedDays(Math.max(1, Math.round(f && f.rate > 0 ? packageQty(item) / f.rate : priorDaysOf(item, peopleCount))))
+    setAskWhen(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openedId])
 
@@ -80,16 +90,23 @@ export function ItemSheet({
       .slice(0, 8)
   }, [current, data.events])
 
-  if (!current || !stock) return null
+  if (!current || !forecast) return null
 
   const name = (id: string | null) => (id === userId ? 'You' : (members.find((m) => m.userId === id)?.displayName ?? 'Someone'))
   const onList = data.list.find((e) => e.itemId === current.id)
   const store = current.storeId ? data.storeById.get(current.storeId)?.name : null
+  const amount = formatOnHand(forecast.estimate, current.baseUnit, current.pkg, forecast.isEstimate)
+  const daysPerPack = forecast.rate > 0 ? pkg / forecast.rate : null
+  const smartDays = smartDaysPerPackage(current, peopleCount)
 
-  const log = async (type: InventoryEvent['type'], qty: number | null, message: string) => {
-    const id = await data.logEvent(current.id, type, qty)
+  const log = async (type: InventoryEvent['type'], qty: number | null, message: string, occurredAt?: string) => {
+    const id = await data.logEvent(current.id, type, qty, occurredAt ? { occurredAt } : {})
     onLogged(message, id)
     onClose()
+  }
+  const ranOut = (daysAgo: number, label: string) => {
+    playSound('select')
+    void log('empty', null, `${current.name} ran out ${label}`, new Date(Date.now() - daysAgo * DAY).toISOString())
   }
 
   return (
@@ -109,41 +126,50 @@ export function ItemSheet({
       }
     >
       <div className="flex items-center gap-3 rounded-group bg-surface px-4 py-3.5">
-        <StatusIcon status={stock.status} size={32} />
+        <StatusIcon status={forecast.status} size={32} />
         <div className="min-w-0 flex-1">
-          <p className={`text-headline font-semibold ${statusClass(stock.status)}`}>{statusText(stock.status)}</p>
+          <p className={`text-headline font-semibold ${statusClass(forecast.status)}`}>{statusText(forecast.status)}</p>
           <p className="truncate text-subhead text-label-2">
-            {[
-              stock.status === 'ok' || stock.status === 'low' ? formatOnHand(stock.qty, current.baseUnit, current.pkg) : null,
-              current.brand,
-              store,
-            ]
-              .filter(Boolean)
-              .join(' · ') || 'No details yet'}
+            {[forecast.estimate !== null ? amount + (forecast.isEstimate ? ' (estimate)' : '') : null, current.brand, store].filter(Boolean).join(' · ') || 'No details yet'}
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        {counted ? (
-          <ActionTile icon={Minus} label="Used One" tone="gray" disabled={stock.qty === 0} onClick={() => void log('use', 1, `Used one ${current.name.toLowerCase()}`)} />
-        ) : (
-          <ActionTile icon={CircleAlert} label="Running Low" tone="orange" onClick={() => void log('low', null, `${current.name} is running low`)} />
-        )}
-        <ActionTile icon={CircleMinus} label="All Gone" tone="red" onClick={() => void log('empty', null, `${current.name} is all gone`)} />
-        {counted && <ActionTile icon={CircleAlert} label="Running Low" tone="orange" onClick={() => void log('low', null, `${current.name} is running low`)} />}
-        <ActionTile icon={ShoppingBag} label={`Bought ${current.pkg?.label ?? 'One'}`} tone="green" onClick={() => void log('purchase', pkg, `Added ${current.pkg?.label ?? 'one'} of ${current.name.toLowerCase()}`)} />
-      </div>
+      <SummaryCard icon={Sparkles} label="Prediction" note={<ConfidenceMeter level={forecast.confidence} />}>
+        <div>
+          <p className="text-title3 font-bold">{forecast.reason}</p>
+          <p className="mt-1 text-subhead text-label-2">
+            {daysPerPack
+              ? `One ${current.pkg?.label ?? 'pack'} lasts you ${describeDays(daysPerPack)}`
+              : 'Not enough to go on yet'}
+            {forecast.rateSource === 'guess' ? ', based on the starting guess.' : `, learned from ${forecast.observations} time${forecast.observations === 1 ? '' : 's'}.`}
+          </p>
+        </div>
+      </SummaryCard>
 
-      <InsetGroup header="Exactly how much is there?" footer="Counting fixes any guesses and helps the app learn.">
-        <StepperCell
-          label={counted ? 'Count' : current.pkg?.label ?? 'Packs'}
-          value={count}
-          min={0}
-          max={counted ? 999 : 50}
-          onChange={setCount}
-          format={(n) => (counted ? String(n) : `${n}`)}
-        />
+      {askWhen ? (
+        <InsetGroup header={`When did the ${current.name.toLowerCase()} run out?`} footer="Saying when helps the app learn how fast you really use it.">
+          <Cell title="Just now" onClick={() => ranOut(0, 'just now')} />
+          <Cell title="Earlier today" onClick={() => ranOut(0.25, 'earlier today')} />
+          <Cell title="Yesterday" onClick={() => ranOut(1, 'yesterday')} />
+          <Cell title="A few days ago" onClick={() => ranOut(3, 'a few days ago')} />
+          <Cell title="Never mind" tone="tint" onClick={() => setAskWhen(false)} />
+        </InsetGroup>
+      ) : (
+        <div className="grid grid-cols-2 gap-3">
+          {counted ? (
+            <ActionTile icon={Minus} label="Used One" tone="gray" disabled={forecast.status === 'out'} onClick={() => void log('use', 1, `Used one ${current.name.toLowerCase()}`)} />
+          ) : (
+            <ActionTile icon={CircleAlert} label="Running Low" tone="orange" onClick={() => void log('low', null, `${current.name} is running low`)} />
+          )}
+          <ActionTile icon={CircleMinus} label="All Gone" tone="red" onClick={() => setAskWhen(true)} />
+          {counted && <ActionTile icon={CircleAlert} label="Running Low" tone="orange" onClick={() => void log('low', null, `${current.name} is running low`)} />}
+          <ActionTile icon={ShoppingBag} label={`Bought ${current.pkg?.label ?? 'One'}`} tone="green" onClick={() => void log('purchase', pkg, `Added ${current.pkg?.label ?? 'one'} of ${current.name.toLowerCase()}`)} />
+        </div>
+      )}
+
+      <InsetGroup header="Exactly how much is there?" footer="A real count replaces any guess and teaches the app.">
+        <StepperCell label={counted ? 'Count' : current.pkg?.label ?? 'Packs'} value={count} min={0} max={counted ? 999 : 50} onChange={setCount} />
         <Cell
           title="Save Count"
           tone="tint"
@@ -154,10 +180,31 @@ export function ItemSheet({
         />
       </InsetGroup>
 
+      <InsetGroup header="Teach the app" footer={`Your starting guess is used until there's real history. The smart guess for ${peopleCount} people is ${describeDays(smartDays)}.`}>
+        <PickerCell
+          label="One Lasts"
+          value={current.priorDaysPerPackage ?? 0}
+          options={[
+            { value: 0, label: `Smart: ${describeDays(smartDays).replace('about ', '')}` },
+            ...LASTS_CHOICES.map((d) => ({ value: d, label: describeDays(d).replace('about ', '') })),
+          ]}
+          onChange={(v) => void data.updateItem(current, { priorDaysPerPackage: v === 0 ? null : v })}
+        />
+        <StepperCell label="Last One Lasted" value={lastedDays} min={1} max={90} onChange={setLastedDays} format={(n) => `${n} day${n === 1 ? '' : 's'}`} />
+        <Cell
+          title="Save How Long It Lasted"
+          tone="tint"
+          onClick={() => {
+            playSound('success')
+            void data.logEvent(current.id, 'lasted', pkg, { durationDays: lastedDays }).then((id) => onLogged(`Noted: one ${current.pkg?.label ?? 'pack'} lasted ${lastedDays} days`, id))
+          }}
+        />
+      </InsetGroup>
+
       <InsetGroup header="Grocery list">
         {onList ? (
           <>
-            <Cell title="On the list" detail={formatPackages(onList.qtyPackages, current.pkg)} />
+            <Cell title="On the list" subtitle={onList.why ?? undefined} detail={formatPackages(onList.qtyPackages, current.pkg)} />
             <Cell title="Not This Time" tone="destructive" onClick={() => void data.setOverride(current.id, 'dismiss')} />
           </>
         ) : (
@@ -165,10 +212,7 @@ export function ItemSheet({
         )}
       </InsetGroup>
 
-      <InsetGroup
-        header="Details"
-        footer={`"Running low" is sized for your household of ${peopleCount} and updates on its own as amounts change.`}
-      >
+      <InsetGroup header="Details" footer={`"Running low" is sized for your household of ${peopleCount} and updates on its own as amounts change.`}>
         <Cell
           title="Running Low At"
           detail={
@@ -188,18 +232,7 @@ export function ItemSheet({
       {history.length > 0 && (
         <InsetGroup header="Recently" footer="Made a mistake? Undo removes it as if it never happened.">
           {history.map((e, i) => (
-            <Cell
-              key={e.id}
-              title={`${EVENT_LABEL[e.type] ?? e.type}${e.qtyBase && e.type !== 'count' && e.type !== 'empty' && e.type !== 'low' ? ` ${counted ? e.qtyBase : formatPackages(Math.round((e.qtyBase / pkg) * 10) / 10, current.pkg)}` : ''}${e.type === 'count' && e.qtyBase !== null ? `: ${formatOnHand(e.qtyBase, current.baseUnit, current.pkg)}` : ''}`}
-              subtitle={`${name(e.memberId)} · ${ago(e.occurredAt)}`}
-              trailing={
-                i === 0 ? (
-                  <Button variant="plain" onClick={() => void data.undoEvent(e)}>
-                    Undo
-                  </Button>
-                ) : undefined
-              }
-            />
+            <Cell key={e.id} title={describeEvent(e, counted, pkg, current)} subtitle={`${name(e.memberId)} · ${ago(e.occurredAt)}`} trailing={i === 0 ? <Button variant="plain" onClick={() => void data.undoEvent(e)}>Undo</Button> : undefined} />
           ))}
         </InsetGroup>
       )}
@@ -215,4 +248,14 @@ export function ItemSheet({
       </Button>
     </Sheet>
   )
+}
+
+function describeEvent(e: InventoryEvent, counted: boolean, pkg: number, item: Item): string {
+  const label = EVENT_LABEL[e.type] ?? e.type
+  if (e.type === 'lasted') return `One ${item.pkg?.label ?? 'pack'} lasted ${e.durationDays ?? '?'} days`
+  if (e.type === 'count' && e.qtyBase !== null) return `${label}: ${formatOnHand(e.qtyBase, item.baseUnit, item.pkg)}`
+  if (e.qtyBase && (e.type === 'purchase' || e.type === 'use' || e.type === 'discard')) {
+    return `${label} ${counted ? e.qtyBase : formatPackages(Math.round((e.qtyBase / pkg) * 10) / 10, item.pkg)}`
+  }
+  return label
 }

@@ -1,10 +1,10 @@
 import { CircleAlert, CircleMinus, Plus, Refrigerator, ShoppingBag } from 'lucide-react'
 import type { HouseholdData } from '../data/useHouseholdData'
 import { packageQty, type Item } from '../data/model'
-import { formatOnHand } from '../domain/format'
 import { LOCATION_LABEL, type Location } from '../domain/staples'
 import { Button } from '../ui/ios/Button'
 import { StatusIcon } from '../ui/ios/Controls'
+import { AmountDetail } from './Prediction'
 import { InlineError } from '../ui/ios/Feedback'
 import { IconTile } from '../ui/ios/IconTile'
 import { Cell, InsetGroup } from '../ui/ios/List'
@@ -27,8 +27,8 @@ export function PantryScreen({
   onLogged: (message: string, eventId: string | null) => void
 }) {
   const active = data.items.filter((i) => !i.archived)
-  const outCount = active.filter((i) => data.stock.get(i.id)?.status === 'out').length
-  const lowCount = active.filter((i) => data.stock.get(i.id)?.status === 'low').length
+  const outCount = active.filter((i) => data.forecasts.get(i.id)?.status === 'out').length
+  const lowCount = active.filter((i) => data.forecasts.get(i.id)?.status === 'low').length
 
   const quick = async (item: Item, type: 'purchase' | 'empty' | 'low', message: string) => {
     const id = await data.logEvent(item.id, type, type === 'purchase' ? packageQty(item) : null)
@@ -73,8 +73,8 @@ export function PantryScreen({
         return (
           <InsetGroup key={loc} header={LOCATION_LABEL[loc]}>
             {here.map((item) => {
-              const stock = data.stock.get(item.id)
-              const status = stock?.status ?? 'unknown'
+              const forecast = data.forecasts.get(item.id)
+              const status = forecast?.status ?? 'unknown'
               const store = item.storeId ? data.storeById.get(item.storeId)?.name : null
               return (
                 <SwipeRow
@@ -90,7 +90,7 @@ export function PantryScreen({
                     leading={<StatusIcon status={status} />}
                     title={item.name}
                     subtitle={[item.brand, store].filter(Boolean).join(' · ') || undefined}
-                    detail={formatOnHand(stock?.qty ?? null, item.baseUnit, item.pkg)}
+                    detail={<AmountDetail item={item} forecast={forecast} />}
                     chevron
                     onClick={() => onOpenItem(item)}
                   />

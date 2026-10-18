@@ -1,6 +1,9 @@
 import { ListChecks, Refrigerator, ShoppingCart, Users } from 'lucide-react'
 import { addDays, daysBetween, localDateIn, nextShoppingDate } from '../domain/schedule'
 import type { HouseholdData } from '../data/useHouseholdData'
+import type { Item } from '../data/model'
+import { CheckRow } from '../pantry/Prediction'
+import { InsetGroup } from '../ui/ios/List'
 import { Button } from '../ui/ios/Button'
 import { Avatar } from '../ui/ios/IconTile'
 import { LargeTitleScreen } from '../ui/ios/Screen'
@@ -36,6 +39,8 @@ export function TodayScreen({
   onOpenList,
   onOpenPantry,
   onStartTrip,
+  onOpenItem,
+  onLogged,
 }: {
   membership: Membership
   members: MembersState
@@ -45,6 +50,8 @@ export function TodayScreen({
   onOpenList: () => void
   onOpenPantry: () => void
   onStartTrip: () => void
+  onOpenItem: (item: Item) => void
+  onLogged: (message: string, eventId: string | null) => void
 }) {
   const today = localDateIn(membership.timezone)
   const trip = nextShoppingDate(today, membership.shoppingDow)
@@ -54,9 +61,10 @@ export function TodayScreen({
   const store = data?.trip?.storeId ? data.storeById.get(data.trip.storeId)?.name : null
 
   const active = data?.items.filter((i) => !i.archived) ?? []
-  const out = active.filter((i) => data?.stock.get(i.id)?.status === 'out')
-  const low = active.filter((i) => data?.stock.get(i.id)?.status === 'low')
+  const out = active.filter((i) => data?.forecasts.get(i.id)?.status === 'out')
+  const low = active.filter((i) => data?.forecasts.get(i.id)?.status === 'low')
   const listCount = data?.list.length ?? 0
+  const soonCount = data?.list.filter((e) => e.reason === 'soon').length ?? 0
 
   return (
     <LargeTitleScreen title="Today" subtitle={formatDay(today, { weekday: 'long', month: 'long', day: 'numeric' })} bottomInset>
@@ -94,7 +102,16 @@ export function TodayScreen({
         </SummaryCard>
       )}
 
-      <SummaryCard icon={ListChecks} label="Grocery List" onClick={onOpenList}>
+      {data && data.checks.length > 0 && (
+        <InsetGroup header="Quick check" footer="The app isn't sure about these. Your answers make the predictions better.">
+          {data.checks.map((id) => {
+            const item = data.itemById.get(id)
+            return item ? <CheckRow key={id} item={item} forecast={data.forecasts.get(id)} data={data} onOpen={() => onOpenItem(item)} onLogged={onLogged} /> : null
+          })}
+        </InsetGroup>
+      )}
+
+      <SummaryCard icon={ListChecks} label="Grocery List" note={soonCount ? <span className="font-semibold text-orange-text">{soonCount} to buy soon</span> : undefined} onClick={onOpenList}>
         <div>
           <p className="text-title1 font-bold tabular">{listCount === 0 ? 'All set' : `${listCount} to get`}</p>
           <p className="truncate text-subhead text-label-2">

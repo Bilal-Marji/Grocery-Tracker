@@ -31,3 +31,11 @@ describe('formatting', () => {
     expect(parsePrice('abc')).toBeUndefined()
   })
 })
+
+describe('formatting estimates', () => {
+  it('marks guesses honestly', () => {
+    expect(formatOnHand(5.6, 'count', null, true)).toBe('About 6 left')
+    expect(formatOnHand(0, 'ml', null, true)).toBe('Probably out')
+    expect(formatOnHand(0, 'ml', null, false)).toBe('All gone')
+  })
+})

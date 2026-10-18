@@ -54,3 +54,32 @@ describe('derived grocery list', () => {
     expect(deriveList(items, stock, [{ itemId: 'bread', action: 'adjust', qtyPackages: 3 }]).map((e) => e.itemId)).not.toContain('bread')
   })
 })
+
+describe('derived grocery list with predictions', () => {
+  const base = { rate: 1, rateSource: 'learned' as const, observations: 3, usageChanged: null, estimate: 1, isEstimate: true, daysSinceUpdate: 1, daysLeft: 1, runOutDate: null, confidence: 'medium' as const, pLastsToTrip: 0.5, cappedForShelfLife: false }
+  const forecasts = new Map([
+    ['milk', { ...base, status: 'low' as const, advice: 'buy_soon' as const, packages: 2, reason: 'Likely runs out Thursday, before the trip' }],
+    ['bread', { ...base, status: 'ok' as const, advice: 'trip' as const, packages: 1, reason: "Won't last past Sunday" }],
+    ['jam', { ...base, status: 'ok' as const, advice: 'check' as const, packages: 1, reason: 'Could go either way' }],
+    ['eggs', { ...base, status: 'low' as const, advice: 'trip' as const, packages: 1, reason: 'Running low' }],
+  ])
+
+  it('orders buy soon first, then logged, then predicted, with suggested amounts and reasons', () => {
+    const list = deriveList(items, stock, [], forecasts)
+    expect(list.map((e) => [e.itemId, e.reason])).toEqual([
+      ['milk', 'soon'],
+      ['eggs', 'low'],
+      ['bread', 'predicted'],
+    ])
+    expect(list[0]).toMatchObject({ qtyPackages: 2, why: 'Likely runs out Thursday, before the trip' })
+  })
+
+  it('keeps "check" items off the list (they are asked about, not bought)', () => {
+    expect(deriveList(items, stock, [], forecasts).map((e) => e.itemId)).not.toContain('jam')
+  })
+
+  it('lets a hand-set amount win over the suggestion', () => {
+    const list = deriveList(items, stock, [{ itemId: 'milk', action: 'adjust', qtyPackages: 1 }], forecasts)
+    expect(list[0]).toMatchObject({ itemId: 'milk', qtyPackages: 1, adjusted: true })
+  })
+})

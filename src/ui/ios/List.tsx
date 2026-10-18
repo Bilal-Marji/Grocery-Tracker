@@ -45,7 +45,7 @@ export function Cell({
     <>
       {leading && <span className="flex shrink-0 items-center py-2 pl-4">{leading}</span>}
       <span
-        className={`flex min-h-11 flex-1 items-center gap-3 border-b border-separator py-2.5 pr-4 group-last/cell:border-b-0 ${leading ? 'ml-3' : 'ml-4'}`}
+        className={`flex min-h-11 min-w-0 flex-1 items-center gap-3 border-b border-separator py-2.5 pr-4 group-last/cell:border-b-0 ${leading ? 'ml-3' : 'ml-4'}`}
       >
         <span className="flex min-w-0 flex-1 flex-col text-left">
           <span className={`truncate ${titleColor}`}>{title}</span>

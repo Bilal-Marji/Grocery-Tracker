@@ -3,10 +3,11 @@ import type { Client } from '../lib/supabase'
 import { friendlyError } from '../lib/errors'
 import { addDays, localDateIn, nextShoppingDate } from '../domain/schedule'
 import { foldAll, type EventType, type InventoryEvent, type StockState } from '../domain/stock'
+import { checkThese, forecastAll, type Forecast } from '../domain/forecast'
 import { deriveList, type ListEntry, type OverrideAction } from '../domain/list'
 import type { BaseUnit, Importance, Location, TrackingMode } from '../domain/staples'
 import type { Membership } from '../household/api'
-import { stockItems, toEvent, toItem, type EventRow, type Item, type ItemRow, type Override, type Store, type Trip } from './model'
+import { forecastItems, stockItems, toEvent, toItem, type EventRow, type Item, type ItemRow, type Override, type Store, type Trip } from './model'
 
 export interface NewItem {
   name: string
@@ -20,6 +21,8 @@ export interface NewItem {
   shelfLifeDays: number | null
   packageLabel: string
   packageQty: number
+  /** Starting guess: days one package lasts this household (null = smart default). */
+  priorDaysPerPackage: number | null
   /** Starting state: how much is in the house right now. */
   initial: 'have' | 'low' | 'out' | 'unknown'
 }
@@ -39,12 +42,16 @@ export interface HouseholdData {
   stores: Store[]
   events: InventoryEvent[]
   stock: Map<string, StockState>
+  /** Predictions per item (estimate-aware status, advice, reason). */
+  forecasts: Map<string, Forecast>
   list: ListEntry[]
+  /** Up to five items worth a quick look. */
+  checks: string[]
   overrides: Override[]
   trip: Trip | null
   itemById: Map<string, Item>
   storeById: Map<string, Store>
-  logEvent: (itemId: string, type: EventType, qtyBase?: number | null) => Promise<string | null>
+  logEvent: (itemId: string, type: EventType, qtyBase?: number | null, options?: LogOptions) => Promise<string | null>
   undoEvent: (event: InventoryEvent) => Promise<void>
   addItems: (items: NewItem[]) => Promise<boolean>
   updateItem: (item: Item, patch: ItemPatch) => Promise<void>
@@ -57,6 +64,14 @@ export interface HouseholdData {
   addStore: (name: string) => Promise<Store | null>
   refresh: () => Promise<void>
   clearError: () => void
+}
+
+export interface LogOptions {
+  /** When it actually happened (e.g. it ran out yesterday). Defaults to now. */
+  occurredAt?: string
+  /** For 'lasted' reports: how many days it lasted. */
+  durationDays?: number
+  source?: 'quick' | 'review' | 'correction'
 }
 
 const PAGE = 1000
@@ -91,7 +106,7 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
       const [itemsRes, storesRes, tripRes, overridesRes] = await Promise.all([
         client
           .from('item')
-          .select('id, name, brand, store_id, location, base_unit, tracking_mode, importance, perishable, shelf_life_days, min_on_hand, archived_at, package_size(id, label, base_qty, is_default)')
+          .select('id, name, brand, store_id, location, base_unit, tracking_mode, importance, perishable, shelf_life_days, min_on_hand, prior_days_per_package, archived_at, package_size(id, label, base_qty, is_default)')
           .eq('household_id', householdId)
           .order('name'),
         client.from('store').select('id, name, sort').eq('household_id', householdId).is('archived_at', null).order('sort').order('name'),
@@ -104,7 +119,7 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
       for (let from = 0; ; from += PAGE) {
         const page = await client
           .from('inventory_event')
-          .select('id, item_id, type, qty_base, occurred_at, recorded_at, member_id, voids_event_id')
+          .select('id, item_id, type, qty_base, duration_days, occurred_at, recorded_at, member_id, voids_event_id')
           .eq('household_id', householdId)
           .order('occurred_at')
           .order('id')
@@ -176,9 +191,10 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
   )
 
   const logEvent = useCallback(
-    async (itemId: string, type: EventType, qtyBase: number | null = null) => {
+    async (itemId: string, type: EventType, qtyBase: number | null = null, options: LogOptions = {}) => {
       const now = new Date().toISOString()
-      const event: InventoryEvent = { id: crypto.randomUUID(), itemId, type, qtyBase, occurredAt: now, recordedAt: now, memberId: userId, voidsEventId: null }
+      const at = options.occurredAt ?? now
+      const event: InventoryEvent = { id: crypto.randomUUID(), itemId, type, qtyBase, occurredAt: at, recordedAt: now, memberId: userId, voidsEventId: null, durationDays: options.durationDays ?? null }
       setEvents((prev) => [...prev, event])
       let ok = true
       await run(async () => {
@@ -188,8 +204,9 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
           item_id: itemId,
           type,
           qty_base: qtyBase,
-          occurred_at: now,
-          source: 'quick',
+          duration_days: options.durationDays ?? null,
+          occurred_at: at,
+          source: options.source ?? 'quick',
         })
         if (error) {
           ok = false
@@ -240,6 +257,7 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
             importance: n.importance,
             perishable: n.perishable,
             shelf_life_days: n.shelfLifeDays,
+            prior_days_per_package: n.priorDaysPerPackage,
           })),
         )
         if (itemsRes.error) throw itemsRes.error
@@ -276,6 +294,7 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
         if (patch.importance !== undefined) row.importance = patch.importance
         if (patch.perishable !== undefined) row.perishable = patch.perishable
         if (patch.shelfLifeDays !== undefined) row.shelf_life_days = patch.shelfLifeDays
+        if (patch.priorDaysPerPackage !== undefined) row.prior_days_per_package = patch.priorDaysPerPackage
         if (Object.keys(row).length) {
           const { error } = await client.from('item').update(row).eq('id', item.id)
           if (error) throw error
@@ -394,7 +413,25 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
   )
 
   const stock = useMemo(() => foldAll(stockItems(items, membership.peopleCount), events), [items, events, membership.peopleCount])
-  const list = useMemo(() => deriveList(items, stock, overrides), [items, stock, overrides])
+  // Estimates move with time: recompute predictions every few minutes and when the app comes back.
+  const [clock, setClock] = useState(() => Date.now())
+  useEffect(() => {
+    const tick = () => setClock(Date.now())
+    const id = setInterval(tick, 5 * 60_000)
+    const onVisible = () => document.visibilityState === 'visible' && tick()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [])
+  const forecasts = useMemo(() => {
+    const today = localDateIn(membership.timezone, new Date(clock))
+    const ctx = { nowMs: clock, today, nextTrip: nextShoppingDate(today, membership.shoppingDow), cycleDays: 7 }
+    return forecastAll(forecastItems(items, membership.peopleCount), events, ctx)
+  }, [items, events, clock, membership.timezone, membership.shoppingDow, membership.peopleCount])
+  const list = useMemo(() => deriveList(items, stock, overrides, forecasts), [items, stock, overrides, forecasts])
+  const checks = useMemo(() => checkThese(items, forecasts, new Set(list.map((e) => e.itemId))), [items, forecasts, list])
   const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
   const storeById = useMemo(() => new Map(stores.map((s) => [s.id, s])), [stores])
 
@@ -405,7 +442,9 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
     stores,
     events,
     stock,
+    forecasts,
     list,
+    checks,
     overrides,
     trip,
     itemById,
