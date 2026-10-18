@@ -6,7 +6,7 @@ import type { Client } from '../lib/supabase'
 import type { Membership } from '../household/api'
 import type { MembersState } from '../household/useMembers'
 import type { HouseholdData, NewItem } from '../data/useHouseholdData'
-import type { Item, Override, Store, Trip } from '../data/model'
+import { stockItems, type Item, type Override, type Store, type Trip } from '../data/model'
 import { foldAll, type InventoryEvent } from '../domain/stock'
 import { deriveList } from '../domain/list'
 import { STAPLES } from '../domain/staples'
@@ -100,7 +100,7 @@ function useFakeData(empty: boolean): HouseholdData {
   const [overrides, setOverrides] = useState<Override[]>([])
   const [trip, setTrip] = useState<Trip>({ id: 'trip-1', plannedFor: '2026-10-25', startedAt: null, startedBy: null, storeId: null })
 
-  const stock = useMemo(() => foldAll(items, events), [items, events])
+  const stock = useMemo(() => foldAll(stockItems(items, membership.peopleCount), events), [items, events])
   const list = useMemo(() => deriveList(items, stock, overrides), [items, stock, overrides])
   const now = () => new Date().toISOString()
   const push = (itemId: string, type: InventoryEvent['type'], qtyBase: number | null, voidsEventId: string | null = null) => {

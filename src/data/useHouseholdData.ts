@@ -6,7 +6,7 @@ import { foldAll, type EventType, type InventoryEvent, type StockState } from '.
 import { deriveList, type ListEntry, type OverrideAction } from '../domain/list'
 import type { BaseUnit, Importance, Location, TrackingMode } from '../domain/staples'
 import type { Membership } from '../household/api'
-import { toEvent, toItem, type EventRow, type Item, type ItemRow, type Override, type Store, type Trip } from './model'
+import { stockItems, toEvent, toItem, type EventRow, type Item, type ItemRow, type Override, type Store, type Trip } from './model'
 
 export interface NewItem {
   name: string
@@ -393,7 +393,7 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
     [client, householdId, run],
   )
 
-  const stock = useMemo(() => foldAll(items, events), [items, events])
+  const stock = useMemo(() => foldAll(stockItems(items, membership.peopleCount), events), [items, events, membership.peopleCount])
   const list = useMemo(() => deriveList(items, stock, overrides), [items, stock, overrides])
   const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
   const storeById = useMemo(() => new Map(stores.map((s) => [s.id, s])), [stores])

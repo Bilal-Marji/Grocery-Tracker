@@ -102,6 +102,12 @@ export function PantryScreen({
       })}
 
       {active.length > 0 && (
+        <Button variant="plain" icon={<Plus size={20} strokeWidth={2.4} />} onClick={onAddItem} className="-mt-4 self-center">
+          Add an Item
+        </Button>
+      )}
+
+      {active.length > 0 && (
         <p className="-mt-4 px-4 text-center text-footnote text-label-2">Swipe left when something runs low or runs out, right when you buy it. Tap for more.</p>
       )}
     </LargeTitleScreen>

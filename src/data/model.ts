@@ -1,5 +1,6 @@
 // Row shapes from Supabase, mapped to the app's domain types.
-import type { InventoryEvent, EventType } from '../domain/stock'
+import type { InventoryEvent, EventType, StockItem } from '../domain/stock'
+import { householdLowLine } from '../domain/lowLine'
 import type { OverrideAction } from '../domain/list'
 import type { BaseUnit, Importance, Location, TrackingMode } from '../domain/staples'
 import type { PackageInfo } from '../domain/format'
@@ -102,4 +103,14 @@ export function toEvent(r: EventRow): InventoryEvent {
 /** Base units in one package (a package-less item counts singles). */
 export function packageQty(item: Item): number {
   return item.pkg?.qty ?? 1
+}
+
+/** The running-low line for this item in a household of `peopleCount`. */
+export function lowLineOf(item: Item, peopleCount: number): number {
+  return householdLowLine({ minOnHand: item.minOnHand, baseUnit: item.baseUnit, packageQty: packageQty(item) }, peopleCount)
+}
+
+/** Stock fold inputs, with the household-sized running-low line. */
+export function stockItems(items: Item[], peopleCount: number): StockItem[] {
+  return items.map((i) => ({ id: i.id, minOnHand: i.minOnHand, lowLine: lowLineOf(i, peopleCount) }))
 }

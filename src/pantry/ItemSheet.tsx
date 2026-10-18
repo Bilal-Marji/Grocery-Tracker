@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CircleAlert, CircleMinus, Minus, ShoppingBag } from 'lucide-react'
 import type { HouseholdData } from '../data/useHouseholdData'
-import { packageQty, type Item } from '../data/model'
+import { lowLineOf, packageQty, type Item } from '../data/model'
 import { activeEvents, type InventoryEvent } from '../domain/stock'
-import { formatOnHand, formatPackages } from '../domain/format'
+import { formatBase, formatOnHand, formatPackages } from '../domain/format'
 import { LOCATION_LABEL } from '../domain/staples'
 import type { Member } from '../household/api'
 import { playSound } from '../lib/sound'
@@ -38,6 +38,7 @@ export function ItemSheet({
   data,
   members,
   userId,
+  peopleCount,
   onClose,
   onEdit,
   onLogged,
@@ -46,6 +47,7 @@ export function ItemSheet({
   data: HouseholdData
   members: Member[]
   userId: string
+  peopleCount: number
   onClose: () => void
   onEdit: (item: Item) => void
   onLogged: (message: string, eventId: string | null) => void
@@ -163,7 +165,20 @@ export function ItemSheet({
         )}
       </InsetGroup>
 
-      <InsetGroup header="Details">
+      <InsetGroup
+        header="Details"
+        footer={`"Running low" is sized for your household of ${peopleCount} and updates on its own as amounts change.`}
+      >
+        <Cell
+          title="Running Low At"
+          detail={
+            lowLineOf(current, peopleCount) === 0
+              ? 'When you say so'
+              : counted
+                ? `${lowLineOf(current, peopleCount)} or fewer`
+                : `${formatBase(lowLineOf(current, peopleCount), current.baseUnit)} or less`
+          }
+        />
         <Cell title="Kept In" detail={LOCATION_LABEL[current.location]} />
         <Cell title="Package" detail={current.pkg?.label ?? 'Single'} />
         <Cell title="Brand" detail={current.brand ?? 'Any'} />

@@ -114,7 +114,8 @@ export function SwitchCell({
           {...{ switch: '' }}
           checked={checked}
           onChange={(e) => onChange(e.target.checked)}
-          className="size-5 shrink-0 accent-[var(--ios-tint-button)]"
+          // No size override: Safari draws the full-size native iOS switch (51 × 31 pt).
+          className="shrink-0 accent-[var(--ios-tint-button)]"
         />
       </label>
     </div>

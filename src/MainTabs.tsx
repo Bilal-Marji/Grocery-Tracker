@@ -129,6 +129,7 @@ export function MainTabs({
         data={data}
         members={members.members ?? []}
         userId={userId}
+        peopleCount={membership.peopleCount}
         onClose={() => setOpenItem(null)}
         onEdit={(item) => {
           setOpenItem(null)

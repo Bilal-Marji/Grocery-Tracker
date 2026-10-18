@@ -12,6 +12,8 @@ export interface SwipeAction {
 
 const ACTION_W = 76
 const LOCK = 10 // px of movement before deciding horizontal vs vertical (hysteresis)
+// Row and buttons settle together on one curve without overshoot, so no gap ever opens between them.
+const SNAP = '350ms var(--ease-ios)'
 
 /**
  * Reminders-style swipe actions. Swipe left for trailing actions, right for leading ones; a long
@@ -91,31 +93,52 @@ export function SwipeRow({
     action.onAction()
   }
 
+  const reveal = (side: 'left' | 'right') => (side === 'left' ? Math.max(0, offset) : Math.max(0, -offset))
+
   const renderActions = (actions: SwipeAction[], side: 'left' | 'right') => (
-    <div className={`absolute inset-y-0 flex ${side === 'left' ? 'left-0' : 'right-0 flex-row-reverse'}`} aria-hidden={offset === 0}>
-      {actions.map((a) => (
-        <button
-          key={a.label}
-          type="button"
-          tabIndex={offset === 0 ? -1 : 0}
-          onClick={() => commit(a)}
-          className={`flex flex-col items-center justify-center gap-1 text-caption font-semibold text-white ${a.color}`}
-          style={{ width: ACTION_W }}
-        >
-          <a.icon aria-hidden size={20} strokeWidth={2.4} />
-          {a.label}
-        </button>
-      ))}
+    <div
+      className={`absolute inset-y-0 flex overflow-hidden ${side === 'left' ? 'left-0' : 'right-0 flex-row-reverse'}`}
+      aria-hidden={offset === 0}
+      style={{ width: reveal(side), transition: dragging ? 'none' : `width ${SNAP}` }}
+    >
+      {actions.map((a, i) => {
+        // The buttons' colour always fills exactly what the swipe revealed (no grey gap): they share
+        // the space while it is narrower than all of them, and the first action, the one a long swipe
+        // commits, takes everything beyond that. Icons and labels never stretch; they stay pinned to
+        // the edge next to the row so they travel with your finger, like iOS.
+        const total = actions.length * ACTION_W
+        const shown = reveal(side)
+        const width = ACTION_W * Math.min(1, shown / total) + (i === 0 ? Math.max(0, shown - total) : 0)
+        return (
+          <button
+            key={a.label}
+            type="button"
+            tabIndex={offset === 0 ? -1 : 0}
+            onClick={() => commit(a)}
+            className={`relative h-full shrink-0 overflow-hidden text-caption font-semibold text-white ${a.color}`}
+            style={{ width, transition: dragging ? 'none' : `width ${SNAP}` }}
+          >
+            <span
+              className={`absolute inset-y-0 flex flex-col items-center justify-center gap-1 ${side === 'left' ? 'right-0' : 'left-0'}`}
+              style={{ width: ACTION_W }}
+            >
+              <a.icon aria-hidden size={20} strokeWidth={2.4} />
+              {a.label}
+            </span>
+          </button>
+        )
+      })}
     </div>
   )
 
   return (
     <div ref={rowRef} className="group/cell relative overflow-hidden">
-      {offset > 0 && renderActions(leading, 'left')}
-      {offset < 0 && renderActions(trailing, 'right')}
+      {leading.length > 0 && renderActions(leading, 'left')}
+      {trailing.length > 0 && renderActions(trailing, 'right')}
       <div
-        className="relative bg-surface touch-pan-y"
-        style={{ transform: `translateX(${offset}px)`, transition: dragging ? 'none' : 'transform 380ms var(--ease-spring)' }}
+        // While swiping, the row keeps its normal background instead of the grey tap highlight.
+        className={`relative bg-surface touch-pan-y ${dragging || offset !== 0 ? '[&_button]:!bg-surface' : ''}`}
+        style={{ transform: `translateX(${offset}px)`, transition: dragging ? 'none' : `transform ${SNAP}` }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={finish}

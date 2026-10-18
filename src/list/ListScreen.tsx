@@ -52,6 +52,10 @@ export function ListScreen({
     >
       <InlineError message={data.error} />
 
+      <Button variant="tinted" icon={<Plus size={20} strokeWidth={2.4} />} onClick={() => setAdding(true)}>
+        Add to List
+      </Button>
+
       {data.ready && data.list.length === 0 && (
         <div className="flex flex-col items-center gap-3 rounded-group bg-surface px-6 py-8 text-center">
           <IconTile icon={ListChecks} color="green" size={56} />

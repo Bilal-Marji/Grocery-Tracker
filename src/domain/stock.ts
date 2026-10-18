@@ -29,6 +29,8 @@ export interface StockState {
 export interface StockItem {
   id: string
   minOnHand: number
+  /** At or below this many base units the item is "running low" (see lowLine.ts). */
+  lowLine?: number
 }
 
 const UNKNOWN: StockState = { qty: null, status: 'unknown', flaggedLow: false, lastChangeAt: null }
@@ -78,13 +80,13 @@ export function foldStock(item: StockItem, events: InventoryEvent[]): StockState
   }
 
   if (lastChangeAt === null) return UNKNOWN
-  return { qty, status: statusOf(qty, flaggedLow, item.minOnHand), flaggedLow, lastChangeAt }
+  return { qty, status: statusOf(qty, flaggedLow, item.lowLine ?? item.minOnHand), flaggedLow, lastChangeAt }
 }
 
-function statusOf(qty: number | null, flaggedLow: boolean, minOnHand: number): StockStatus {
+function statusOf(qty: number | null, flaggedLow: boolean, lowLine: number): StockStatus {
   if (qty === 0) return 'out'
   if (flaggedLow) return 'low'
-  if (qty !== null && minOnHand > 0 && qty <= minOnHand) return 'low'
+  if (qty !== null && lowLine > 0 && qty <= lowLine) return 'low'
   return qty === null ? 'unknown' : 'ok'
 }
 

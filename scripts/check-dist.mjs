@@ -8,6 +8,8 @@ const DIST = 'dist'
 const PUBLISHABLE_KEY = /sb_publishable_[A-Za-z0-9_-]{20,}/
 const FORBIDDEN = [
   { pattern: /sb_secret_[A-Za-z0-9_-]{20,}/, why: 'Supabase secret key' },
+  // Impeccable live mode injects a localhost design helper into index.html while it runs.
+  { pattern: /impeccable-live-start|localhost:8400/, why: 'leftover Impeccable live-mode script (run `impeccable live-server stop`)' },
   { pattern: /c2VydmljZV9yb2xl/, why: 'service_role JWT (legacy secret key)' },
 ]
 
