@@ -17,9 +17,9 @@ describe('household low line', () => {
     expect(householdLowLine(milk, 12)).toBe(2000)
   })
 
-  it('rounds whole items down, so the last loaf is not automatically "low"', () => {
-    expect(householdLowLine(loaf, 4)).toBe(0)
-    expect(householdLowLine(eggs, 1)).toBe(1)
+  it('rounds whole items and keeps at least one, so the last loaf counts as low', () => {
+    expect(householdLowLine(loaf, 4)).toBe(1)
+    expect(householdLowLine(eggs, 1)).toBe(2)
   })
 
   it('lets a hand-set minimum win', () => {

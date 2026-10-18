@@ -16,6 +16,7 @@ import { PantryScreen } from './pantry/PantryScreen'
 import { StaplesSheet } from './pantry/StaplesSheet'
 import { Toast } from './ui/ios/Controls'
 import { TabBar, type Tab } from './ui/ios/TabBar'
+import { TabPager } from './ui/ios/TabPager'
 
 export type TabKey = 'today' | 'list' | 'pantry' | 'household'
 
@@ -25,6 +26,8 @@ const TABS: Tab<TabKey>[] = [
   { key: 'pantry', label: 'Pantry', icon: Refrigerator },
   { key: 'household', label: 'Household', icon: Users },
 ]
+
+const TAB_KEYS = TABS.map((t) => t.key)
 
 function tabFromHash(): TabKey {
   const hash = window.location.hash.slice(1)
@@ -64,14 +67,14 @@ export function MainTabs({
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
+  const pages = useRef(new Map<TabKey, HTMLDivElement>())
   const select = (next: TabKey) => {
     if (next === tab) {
-      window.scrollTo({ top: 0, behavior: 'smooth' }) // iOS: tapping the current tab scrolls to top
+      pages.current.get(next)?.scrollTo({ top: 0, behavior: 'smooth' }) // iOS: tapping the current tab scrolls to top
       return
     }
     window.history.replaceState(null, '', next === 'today' ? '#' : `#${next}`)
     setTab(next)
-    window.scrollTo({ top: 0 })
   }
 
   const showToast = (message: string, undo?: () => void) => setToast((t) => ({ id: t.id + 1, message, undo }))
@@ -85,46 +88,63 @@ export function MainTabs({
 
   const tabs = TABS.map((t) => (t.key === 'list' ? { ...t, badge: data.list.length } : t))
 
+  const renderTab = (key: TabKey) => {
+    switch (key) {
+      case 'today':
+        return (
+          <TodayScreen
+            membership={membership}
+            members={members}
+            data={data}
+            tickedCount={data.list.filter((e) => ticks.ticked.has(e.itemId)).length}
+            onOpenHousehold={() => select('household')}
+            onOpenList={() => select('list')}
+            onOpenPantry={() => select('pantry')}
+            onStartTrip={() => setStartTrip(true)}
+            onOpenItem={setOpenItem}
+            onLogged={onLogged}
+          />
+        )
+      case 'list':
+        return (
+          <ListScreen
+            data={data}
+            ticked={ticks.ticked}
+            onToggle={ticks.toggle}
+            onStartTrip={() => setStartTrip(true)}
+            onReview={() => setReview(true)}
+            onNewItem={() => setFormItem('new')}
+            onOpenItem={setOpenItem}
+            onLogged={onLogged}
+          />
+        )
+      case 'pantry':
+        return (
+          <PantryScreen
+            data={data}
+            onOpenItem={setOpenItem}
+            onAddItem={() => setFormItem('new')}
+            onSetUpStaples={() => setStaples(true)}
+            onLogged={onLogged}
+          />
+        )
+      case 'household':
+        return <HouseholdScreen client={client} userId={userId} membership={membership} members={members} onSignOut={onSignOut} />
+    }
+  }
+
   return (
     <>
-      {tab === 'today' && (
-        <TodayScreen
-          membership={membership}
-          members={members}
-          data={data}
-          tickedCount={data.list.filter((e) => ticks.ticked.has(e.itemId)).length}
-          onOpenHousehold={() => select('household')}
-          onOpenList={() => select('list')}
-          onOpenPantry={() => select('pantry')}
-          onStartTrip={() => setStartTrip(true)}
-          onOpenItem={setOpenItem}
-          onLogged={onLogged}
-        />
-      )}
-      {tab === 'list' && (
-        <ListScreen
-          data={data}
-          ticked={ticks.ticked}
-          onToggle={ticks.toggle}
-          onStartTrip={() => setStartTrip(true)}
-          onReview={() => setReview(true)}
-          onNewItem={() => setFormItem('new')}
-          onOpenItem={setOpenItem}
-          onLogged={onLogged}
-        />
-      )}
-      {tab === 'pantry' && (
-        <PantryScreen
-          data={data}
-          onOpenItem={setOpenItem}
-          onAddItem={() => setFormItem('new')}
-          onSetUpStaples={() => setStaples(true)}
-          onLogged={onLogged}
-        />
-      )}
-      {tab === 'household' && (
-        <HouseholdScreen client={client} userId={userId} membership={membership} members={members} onSignOut={onSignOut} />
-      )}
+      <TabPager
+        keys={TAB_KEYS}
+        current={tab}
+        onChange={select}
+        render={renderTab}
+        pageRef={(key, el) => {
+          if (el) pages.current.set(key, el)
+          else pages.current.delete(key)
+        }}
+      />
 
       <TabBar tabs={tabs} current={tab} onChange={select} />
 

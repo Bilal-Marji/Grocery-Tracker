@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 /**
  * A top-level iOS screen: Large Title that collapses into a translucent inline navigation bar
  * once it scrolls under the status bar (UINavigationBar prefersLargeTitles behaviour).
+ * Scrolls inside the nearest [data-scroll-root] (each tab page has its own, so tabs keep their
+ * scroll positions), or the window when there is none.
  */
 export function LargeTitleScreen({
   title,
@@ -18,6 +20,7 @@ export function LargeTitleScreen({
   /** Leave room for the floating tab bar. */
   bottomInset?: boolean
 }) {
+  const rootRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
   const [compact, setCompact] = useState(false)
@@ -35,19 +38,20 @@ export function LargeTitleScreen({
       if (!frame) frame = requestAnimationFrame(update)
     }
     update()
-    window.addEventListener('scroll', onScroll, { passive: true })
+    const scroller: HTMLElement | Window = rootRef.current?.closest<HTMLElement>('[data-scroll-root]') ?? window
+    scroller.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', onScroll)
     return () => {
-      window.removeEventListener('scroll', onScroll)
+      scroller.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onScroll)
       if (frame) cancelAnimationFrame(frame)
     }
   }, [])
 
   return (
-    <div className="min-h-dvh">
+    <div ref={rootRef} className="min-h-full">
       <header
-        className={`fixed inset-x-0 top-0 z-20 pt-[env(safe-area-inset-top)] transition-[background-color,box-shadow,backdrop-filter] duration-200 ${
+        className={`sticky inset-x-0 top-0 z-20 pt-[env(safe-area-inset-top)] transition-[background-color,box-shadow,backdrop-filter] duration-200 ${
           compact ? 'bg-material shadow-[0_0.5px_0_var(--ios-separator)] backdrop-blur-xl backdrop-saturate-[1.8]' : 'bg-transparent'
         }`}
       >
@@ -63,7 +67,7 @@ export function LargeTitleScreen({
       </header>
 
       <main
-        className={`mx-auto flex max-w-xl flex-col gap-8 px-4 pt-[calc(env(safe-area-inset-top)+44px)] ${
+        className={`mx-auto flex max-w-xl flex-col gap-8 px-4 ${
           bottomInset ? 'pb-[calc(env(safe-area-inset-bottom)+108px)]' : 'pb-[calc(env(safe-area-inset-bottom)+32px)]'
         }`}
       >

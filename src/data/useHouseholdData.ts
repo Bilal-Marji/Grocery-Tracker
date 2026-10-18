@@ -27,7 +27,10 @@ export interface NewItem {
   initial: 'have' | 'low' | 'out' | 'unknown'
 }
 
-export type ItemPatch = Partial<Omit<NewItem, 'initial'>>
+export type ItemPatch = Partial<Omit<NewItem, 'initial'>> & {
+  /** Running-low line in base units; 0 = automatic for the household. */
+  minOnHand?: number
+}
 
 export interface Purchase {
   itemId: string
@@ -295,6 +298,7 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
         if (patch.perishable !== undefined) row.perishable = patch.perishable
         if (patch.shelfLifeDays !== undefined) row.shelf_life_days = patch.shelfLifeDays
         if (patch.priorDaysPerPackage !== undefined) row.prior_days_per_package = patch.priorDaysPerPackage
+        if (patch.minOnHand !== undefined) row.min_on_hand = patch.minOnHand
         if (Object.keys(row).length) {
           const { error } = await client.from('item').update(row).eq('id', item.id)
           if (error) throw error

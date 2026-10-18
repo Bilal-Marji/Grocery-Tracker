@@ -212,16 +212,15 @@ export function ItemSheet({
         )}
       </InsetGroup>
 
-      <InsetGroup header="Details" footer={`"Running low" is sized for your household of ${peopleCount} and updates on its own as amounts change.`}>
-        <Cell
-          title="Running Low At"
-          detail={
-            lowLineOf(current, peopleCount) === 0
-              ? 'When you say so'
-              : counted
-                ? `${lowLineOf(current, peopleCount)} or fewer`
-                : `${formatBase(lowLineOf(current, peopleCount), current.baseUnit)} or less`
-          }
+      <InsetGroup
+        header="Details"
+        footer={`"Running low" turns on by itself when the amount drops to this line (auto is sized for your household of ${peopleCount}) or when the app predicts it runs out within 2 days.`}
+      >
+        <PickerCell
+          label="Running Low At"
+          value={current.minOnHand}
+          options={lowLineOptions(current, peopleCount, counted)}
+          onChange={(v) => void data.updateItem(current, { minOnHand: v })}
         />
         <Cell title="Kept In" detail={LOCATION_LABEL[current.location]} />
         <Cell title="Package" detail={current.pkg?.label ?? 'Single'} />
@@ -248,6 +247,20 @@ export function ItemSheet({
       </Button>
     </Sheet>
   )
+}
+
+/** Choices for the running-low line: automatic (household-sized) or a hand-set amount. */
+function lowLineOptions(item: Item, peopleCount: number, counted: boolean): { value: number; label: string }[] {
+  const pack = packageQty(item)
+  const auto = lowLineOf({ ...item, minOnHand: 0 }, peopleCount)
+  const fmt = (n: number) => (counted ? `${n} or fewer` : `${formatBase(n, item.baseUnit)} or less`)
+  const values = counted
+    ? Array.from({ length: Math.min(24, Math.max(6, pack * 2)) }, (_, i) => i + 1)
+    : [0.25, 0.5, 0.75, 1, 1.5, 2].map((f) => Math.round(pack * f))
+  const options = [{ value: 0, label: `Auto: ${fmt(auto)}` }, ...values.map((n) => ({ value: n, label: fmt(n) }))]
+  // Keep a previously chosen custom line selectable even if it isn't one of the presets.
+  if (item.minOnHand > 0 && !values.includes(item.minOnHand)) options.push({ value: item.minOnHand, label: fmt(item.minOnHand) })
+  return options
 }
 
 function describeEvent(e: InventoryEvent, counted: boolean, pkg: number, item: Item): string {

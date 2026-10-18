@@ -132,7 +132,7 @@ export function SwipeRow({
   )
 
   return (
-    <div ref={rowRef} className="group/cell relative overflow-hidden">
+    <div ref={rowRef} data-swipe-row className="group/cell relative overflow-hidden">
       {leading.length > 0 && renderActions(leading, 'left')}
       {trailing.length > 0 && renderActions(trailing, 'right')}
       <div

@@ -71,6 +71,9 @@ const PRIOR_PACKS = 1.5
 const HALF_LIFE = 35
 const FAST_HALF_LIFE = 7
 
+/** Predicted to run out within this many days counts as running low. */
+export const LOW_DAYS = 2
+
 const SERVICE: Record<Importance, number> = { essential: 0.92, normal: 0.8, optional: 0.65 }
 
 // ---------------------------------------------------------------------------------------------
@@ -256,10 +259,13 @@ export function forecastItem(item: ForecastItem, events: InventoryEvent[], ctx: 
 
   // Status from the estimate. A guess reaching zero says "probably out" (low), never "out":
   // only a person can say it's all gone.
+  // Running low: someone said so, the amount is at or below the item's line, or the forecast says
+  // it runs out within two days.
+  const daysLeftNow = estimate !== null && rate > 0 ? estimate / rate : null
   let status: StockStatus
   if (stock.qty === 0) status = 'out'
   else if (stock.flaggedLow) status = 'low'
-  else if (estimate !== null && (estimate === 0 || (item.lowLine > 0 && estimate <= item.lowLine))) status = 'low'
+  else if (estimate !== null && (estimate === 0 || (item.lowLine > 0 && estimate <= item.lowLine) || (daysLeftNow !== null && daysLeftNow <= LOW_DAYS))) status = 'low'
   else status = estimate === null ? 'unknown' : 'ok'
 
   // Confidence: evidence, consistency, and how stale the estimate is.
@@ -328,7 +334,7 @@ export function forecastItem(item: ForecastItem, events: InventoryEvent[], ctx: 
     advice = 'check'
   }
 
-  const reason = explain({ advice, status, estimate, isEstimate, runOutDate, d, ctx, cappedForShelfLife, changed: learned.changed })
+  const reason = explain({ advice, status, estimate, isEstimate, daysLeft, runOutDate, d, ctx, cappedForShelfLife, changed: learned.changed })
 
   return {
     rate,
@@ -359,6 +365,7 @@ function explain(f: {
   status: StockStatus
   estimate: number | null
   isEstimate: boolean
+  daysLeft: number | null
   runOutDate: IsoDate | null
   d: number
   ctx: ForecastContext
@@ -383,7 +390,11 @@ function explain(f: {
       break
     case 'trip':
       if (f.status === 'out') parts.push('All gone')
-      else if (f.status === 'low') parts.push(f.isEstimate && f.estimate === 0 ? 'Probably out by now' : 'Running low')
+      else if (f.status === 'low') {
+        if (f.isEstimate && f.estimate === 0) parts.push('Probably out by now')
+        else if (f.daysLeft !== null && f.daysLeft <= LOW_DAYS) parts.push(f.daysLeft < 1 ? 'Running low, about a day left' : 'Running low, about 2 days left')
+        else parts.push('Running low')
+      }
       else {
         const following = addDays(f.ctx.nextTrip, f.ctx.cycleDays)
         const far = daysBetweenIso(f.ctx.today, following) >= 7

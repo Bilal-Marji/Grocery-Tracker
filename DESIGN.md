@@ -231,6 +231,7 @@ Continuous, friendly rounding: 20px on inset groups and summary cards, 8px on ic
 
 ### Navigation
 - **Large title bar:** large title in the content; once it scrolls under the 44px bar, the bar turns to glass with a hairline and an inline Headline title.
+- **Swipe between tabs:** each tab is a full-height page with its own scroll position; swiping sideways moves the page 1:1 with the finger, rubber-bands past the first and last tab, and settles on the neighbour after a flick or a third of the screen (420ms ease-ios). On rows that have their own swipe actions, only a swipe starting at the screen edge (28px) changes tab. Large-title bars are sticky inside each page.
 - **Tab bar:** floating glass capsule, 1.5px inset; each tab is icon over Caption label, the selected tab gets a control-fill pill and the tint. Tapping the current tab scrolls to top. Tabs are sections, never actions.
 
 ## Do's and Don'ts

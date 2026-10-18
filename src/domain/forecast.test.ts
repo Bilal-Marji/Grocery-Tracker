@@ -192,3 +192,24 @@ describe('day-one shopping list (one pack of each, shopping today)', () => {
     expect(forecastItem(butter, fresh('b', 454), sunday).advice).toBe('none')
   })
 })
+
+describe('running low triggers', () => {
+  const eggs: ForecastItem = { ...milk, id: 'milk', packageQty: 12, priorDaysPerPackage: 6, trackingMode: 'counted', importance: 'normal', lowLine: 6, shelfLifeDays: 28 }
+
+  it('turns low when someone lowers the count to the line', () => {
+    expect(forecastItem(eggs, [ev('count', 12, 0.01)], ctx).status).toBe('ok')
+    expect(forecastItem(eggs, [ev('count', 12, 0.02), ev('count', 6, 0.01)], ctx).status).toBe('low')
+  })
+
+  it('turns low when "used one" takes it to the line', () => {
+    const used = [ev('count', 8, 0.05), ev('use', 1, 0.04), ev('use', 1, 0.03)]
+    expect(forecastItem(eggs, used, ctx).status).toBe('low')
+  })
+
+  it('turns low on its own when the forecast says it runs out within two days', () => {
+    // Above the line (2 L > 1 L) but this household finishes a carton in about a day.
+    const f = forecastItem({ ...milk, lowLine: 1000, priorDaysPerPackage: 1 }, [ev('count', 2000, 0.01)], ctx)
+    expect(f.status).toBe('low')
+    expect(f.reason).toMatch(/Running low|runs out/i)
+  })
+})
