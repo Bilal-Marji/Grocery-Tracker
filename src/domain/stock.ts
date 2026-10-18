@@ -1,0 +1,99 @@
+// Current stock is a fold over the append-only event log (see supabase/migrations).
+// Phase 1 is exact bookkeeping only: what people logged. Rate-based estimation comes in Phase 2.
+
+export type EventType = 'purchase' | 'use' | 'discard' | 'count' | 'empty' | 'low' | 'lasted' | 'void'
+
+export interface InventoryEvent {
+  id: string
+  itemId: string
+  type: EventType
+  /** Base units (count, g, ml). Meaning depends on type; null for empty / low / void. */
+  qtyBase: number | null
+  occurredAt: string
+  recordedAt: string
+  memberId: string | null
+  voidsEventId: string | null
+}
+
+export type StockStatus = 'unknown' | 'ok' | 'low' | 'out'
+
+export interface StockState {
+  /** Base units on hand, or null when nobody has told us yet. */
+  qty: number | null
+  status: StockStatus
+  /** Someone said "running low" since the last purchase or count. */
+  flaggedLow: boolean
+  lastChangeAt: string | null
+}
+
+export interface StockItem {
+  id: string
+  minOnHand: number
+}
+
+const UNKNOWN: StockState = { qty: null, status: 'unknown', flaggedLow: false, lastChangeAt: null }
+
+/** Events that still count: voids and the events they cancel are removed. */
+export function activeEvents(events: InventoryEvent[]): InventoryEvent[] {
+  const voided = new Set(events.filter((e) => e.type === 'void' && e.voidsEventId).map((e) => e.voidsEventId))
+  return events.filter((e) => e.type !== 'void' && !voided.has(e.id))
+}
+
+function chronological(a: InventoryEvent, b: InventoryEvent): number {
+  return a.occurredAt.localeCompare(b.occurredAt) || a.recordedAt.localeCompare(b.recordedAt) || a.id.localeCompare(b.id)
+}
+
+export function foldStock(item: StockItem, events: InventoryEvent[]): StockState {
+  let qty: number | null = null
+  let flaggedLow = false
+  let lastChangeAt: string | null = null
+
+  for (const e of activeEvents(events.filter((ev) => ev.itemId === item.id)).sort(chronological)) {
+    const amount = e.qtyBase ?? 0
+    switch (e.type) {
+      case 'purchase':
+        qty = (qty ?? 0) + amount
+        flaggedLow = false
+        break
+      case 'use':
+      case 'discard':
+        if (qty !== null) qty = Math.max(0, qty - amount)
+        break
+      case 'count':
+        qty = amount
+        flaggedLow = false
+        break
+      case 'empty':
+        qty = 0
+        flaggedLow = false
+        break
+      case 'low':
+        flaggedLow = true
+        break
+      case 'lasted':
+      case 'void':
+        continue
+    }
+    lastChangeAt = e.occurredAt
+  }
+
+  if (lastChangeAt === null) return UNKNOWN
+  return { qty, status: statusOf(qty, flaggedLow, item.minOnHand), flaggedLow, lastChangeAt }
+}
+
+function statusOf(qty: number | null, flaggedLow: boolean, minOnHand: number): StockStatus {
+  if (qty === 0) return 'out'
+  if (flaggedLow) return 'low'
+  if (qty !== null && minOnHand > 0 && qty <= minOnHand) return 'low'
+  return qty === null ? 'unknown' : 'ok'
+}
+
+export function foldAll(items: StockItem[], events: InventoryEvent[]): Map<string, StockState> {
+  const byItem = new Map<string, InventoryEvent[]>()
+  for (const e of events) {
+    const list = byItem.get(e.itemId)
+    if (list) list.push(e)
+    else byItem.set(e.itemId, [e])
+  }
+  return new Map(items.map((item) => [item.id, foldStock(item, byItem.get(item.id) ?? [])]))
+}

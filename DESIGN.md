@@ -205,6 +205,18 @@ Continuous, friendly rounding: 20px on inset groups and summary cards, 8px on ic
 - **Switch row:** native iOS switch via `<input type="checkbox" switch>` (Safari 17.4+, with its own haptic); tinted checkbox elsewhere.
 - **Errors:** inline Footnote in Stop Red with an alert glyph, directly under the group it belongs to; never a toast or alert.
 
+### Sheets
+- **Bottom sheet:** 28px top corners on the grouped background, grabber, Cancel/Done-style text buttons in a 3-column header. Rises with `ease-ios` (420ms) over a 40% black scrim. Drag the header down to dismiss: 1:1 tracking, rubber-band upward, closes past a third of its height or on a downward flick. Header buttons never start a drag.
+
+### Rows with actions
+- **Swipe row (Reminders style):** swipe left for trailing actions (red "All Gone", orange "Low", red "Remove"), right for leading ("Bought" in green). 10px hysteresis decides horizontal vs vertical; a long swipe commits the first action; springs back with `ease-spring`. Every swipe action also exists in the tap-to-open sheet.
+- **Status glyph:** circle-minus red (all gone), circle-alert orange (running low), circle-check green (stocked), circle-help grey (not sure), always paired with words.
+- **Check mark:** 26px Reminders circle that fills green with a spring when an item goes in the cart.
+- **Action tile:** white rounded tile, coloured glyph top-left and Headline label bottom-left; two per row in item sheets.
+- **Segmented control:** iOS segmented pill on control fill; selected segment is a raised white (dark: 636366) chip.
+- **Undo toast:** glass capsule above the tab bar for 4 seconds with a tinted "Undo" pill; used after every quick log.
+- **Tab badge:** red count bubble on the tab icon (List shows how many things to get).
+
 ### Sound and Motion Feedback
 - **Clicks:** warm synthesized "tock" (triangle wave, falling pitch, 1.8kHz low-pass, under 0.2s and 0.2 gain) on touch-down, so sound and press land on the same frame. `tap` for buttons, rows and cards; `select` for tabs and pickers; `tick` for stepper changes; a two-note `success` chime only when something is created, joined, or sent.
 - **Audio session:** ambient, so clicks follow the silent switch and never interrupt music. Per-phone on/off switch in Household ("Click Sounds").

@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest'
+import { formatBase, formatOnHand, formatPackages, parsePrice } from './format'
+
+describe('formatting', () => {
+  it('formats base units', () => {
+    expect(formatBase(600, 'ml')).toBe('600 ml')
+    expect(formatBase(1500, 'ml')).toBe('1.5 L')
+    expect(formatBase(454, 'g')).toBe('454 g')
+    expect(formatBase(2000, 'g')).toBe('2 kg')
+    expect(formatBase(7, 'count')).toBe('7')
+  })
+
+  it('describes stock on hand honestly', () => {
+    expect(formatOnHand(null, 'ml', null)).toBe('Not sure yet')
+    expect(formatOnHand(0, 'ml', null)).toBe('All gone')
+    expect(formatOnHand(7, 'count', null)).toBe('7 left')
+    expect(formatOnHand(2000, 'ml', { label: '2 L carton', qty: 2000 })).toBe('About 1 × 2 L carton')
+    expect(formatOnHand(500, 'ml', { label: '2 L carton', qty: 2000 })).toBe('About 500 ml')
+  })
+
+  it('formats list quantities in packages', () => {
+    expect(formatPackages(2, { label: 'Dozen', qty: 12 })).toBe('2 × Dozen')
+    expect(formatPackages(3, null)).toBe('3')
+  })
+
+  it('parses prices typed on a phone', () => {
+    expect(parsePrice('$5.49')).toBe(549)
+    expect(parsePrice('5')).toBe(500)
+    expect(parsePrice('  ')).toBeNull()
+    expect(parsePrice('5.499')).toBeUndefined()
+    expect(parsePrice('abc')).toBeUndefined()
+  })
+})

@@ -1,0 +1,175 @@
+import { useEffect, useRef, useState } from 'react'
+import { House, ListChecks, Refrigerator, Users } from 'lucide-react'
+import type { Client } from './lib/supabase'
+import type { HouseholdData } from './data/useHouseholdData'
+import type { Item } from './data/model'
+import type { Membership } from './household/api'
+import type { MembersState } from './household/useMembers'
+import { HouseholdScreen } from './household/HouseholdScreen'
+import { TodayScreen } from './household/TodayScreen'
+import { ListScreen } from './list/ListScreen'
+import { ReviewTripSheet, StartTripSheet } from './list/TripSheets'
+import { useTripTicks } from './list/useTripTicks'
+import { ItemFormSheet } from './pantry/ItemFormSheet'
+import { ItemSheet } from './pantry/ItemSheet'
+import { PantryScreen } from './pantry/PantryScreen'
+import { StaplesSheet } from './pantry/StaplesSheet'
+import { Toast } from './ui/ios/Controls'
+import { TabBar, type Tab } from './ui/ios/TabBar'
+
+export type TabKey = 'today' | 'list' | 'pantry' | 'household'
+
+const TABS: Tab<TabKey>[] = [
+  { key: 'today', label: 'Today', icon: House },
+  { key: 'list', label: 'List', icon: ListChecks },
+  { key: 'pantry', label: 'Pantry', icon: Refrigerator },
+  { key: 'household', label: 'Household', icon: Users },
+]
+
+function tabFromHash(): TabKey {
+  const hash = window.location.hash.slice(1)
+  return TABS.some((t) => t.key === hash) ? (hash as TabKey) : 'today'
+}
+
+/** The signed-in app: four tabs plus the sheets they share. */
+export function MainTabs({
+  client,
+  userId,
+  membership,
+  members,
+  data,
+  onSignOut,
+}: {
+  client: Client
+  userId: string
+  membership: Membership
+  members: MembersState
+  data: HouseholdData
+  onSignOut: () => void
+}) {
+  const [tab, setTab] = useState<TabKey>(tabFromHash)
+  const [openItem, setOpenItem] = useState<Item | null>(null)
+  const [formItem, setFormItem] = useState<Item | 'new' | null>(null)
+  const [staples, setStaples] = useState(false)
+  const [startTrip, setStartTrip] = useState(false)
+  const [review, setReview] = useState(false)
+  const [toast, setToast] = useState<{ id: number; message: string; undo?: () => void }>({ id: 0, message: '' })
+  const ticks = useTripTicks(data.trip?.id ?? null)
+  const latest = useRef(data)
+  latest.current = data
+
+  useEffect(() => {
+    const onHash = () => setTab(tabFromHash())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  const select = (next: TabKey) => {
+    if (next === tab) {
+      window.scrollTo({ top: 0, behavior: 'smooth' }) // iOS: tapping the current tab scrolls to top
+      return
+    }
+    window.history.replaceState(null, '', next === 'today' ? '#' : `#${next}`)
+    setTab(next)
+    window.scrollTo({ top: 0 })
+  }
+
+  const showToast = (message: string, undo?: () => void) => setToast((t) => ({ id: t.id + 1, message, undo }))
+  const onLogged = (message: string, eventId: string | null) => {
+    if (!eventId) return
+    showToast(message, () => {
+      const event = latest.current.events.find((e) => e.id === eventId)
+      if (event) void latest.current.undoEvent(event)
+    })
+  }
+
+  const tabs = TABS.map((t) => (t.key === 'list' ? { ...t, badge: data.list.length } : t))
+
+  return (
+    <>
+      {tab === 'today' && (
+        <TodayScreen
+          membership={membership}
+          members={members}
+          data={data}
+          tickedCount={data.list.filter((e) => ticks.ticked.has(e.itemId)).length}
+          onOpenHousehold={() => select('household')}
+          onOpenList={() => select('list')}
+          onOpenPantry={() => select('pantry')}
+          onStartTrip={() => setStartTrip(true)}
+        />
+      )}
+      {tab === 'list' && (
+        <ListScreen
+          data={data}
+          ticked={ticks.ticked}
+          onToggle={ticks.toggle}
+          onStartTrip={() => setStartTrip(true)}
+          onReview={() => setReview(true)}
+          onNewItem={() => setFormItem('new')}
+        />
+      )}
+      {tab === 'pantry' && (
+        <PantryScreen
+          data={data}
+          onOpenItem={setOpenItem}
+          onAddItem={() => setFormItem('new')}
+          onSetUpStaples={() => setStaples(true)}
+          onLogged={onLogged}
+        />
+      )}
+      {tab === 'household' && (
+        <HouseholdScreen client={client} userId={userId} membership={membership} members={members} onSignOut={onSignOut} />
+      )}
+
+      <TabBar tabs={tabs} current={tab} onChange={select} />
+
+      <ItemSheet
+        item={openItem}
+        data={data}
+        members={members.members ?? []}
+        userId={userId}
+        onClose={() => setOpenItem(null)}
+        onEdit={(item) => {
+          setOpenItem(null)
+          setFormItem(item)
+        }}
+        onLogged={onLogged}
+      />
+      <ItemFormSheet
+        open={formItem !== null}
+        item={formItem === 'new' ? null : formItem}
+        stores={data.stores}
+        onClose={() => setFormItem(null)}
+        onAddStore={data.addStore}
+        onSave={async (value) => {
+          if (formItem === 'new' || formItem === null) {
+            const ok = await data.addItems([value])
+            if (ok) showToast(`${value.name} added`)
+          } else {
+            await data.updateItem(formItem, value)
+          }
+        }}
+      />
+      <StaplesSheet open={staples} onClose={() => setStaples(false)} onAdd={data.addItems} />
+      <StartTripSheet
+        open={startTrip}
+        data={data}
+        onClose={() => setStartTrip(false)}
+        onStarted={() => select('list')}
+      />
+      <ReviewTripSheet
+        open={review}
+        data={data}
+        ticked={ticks.ticked}
+        onClose={() => setReview(false)}
+        onFinished={(count) => {
+          setReview(false)
+          ticks.clear()
+          showToast(count ? `Pantry updated with ${count} item${count === 1 ? '' : 's'}` : 'Trip finished')
+        }}
+      />
+      <Toast id={toast.id} message={toast.message} action={toast.undo ? 'Undo' : undefined} onAction={toast.undo} />
+    </>
+  )
+}

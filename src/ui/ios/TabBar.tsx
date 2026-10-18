@@ -5,6 +5,8 @@ export interface Tab<K extends string> {
   key: K
   label: string
   icon: LucideIcon
+  /** Red count badge on the icon, like iOS; hidden when 0. */
+  badge?: number
 }
 
 /** Floating glass capsule tab bar (iOS 26 style). Tabs are sections, never actions. */
@@ -15,7 +17,7 @@ export function TabBar<K extends string>({ tabs, current, onChange }: { tabs: Ta
       className="fixed inset-x-0 bottom-0 z-30 flex justify-center px-6 pb-[max(env(safe-area-inset-bottom),12px)]"
     >
       <div className="flex w-full max-w-sm gap-1 rounded-full bg-material p-1.5 shadow-card ring-[0.5px] ring-separator backdrop-blur-xl backdrop-saturate-[1.8]">
-        {tabs.map(({ key, label, icon: Icon }) => {
+        {tabs.map(({ key, label, icon: Icon, badge }) => {
           const selected = key === current
           return (
             <button
@@ -28,8 +30,16 @@ export function TabBar<K extends string>({ tabs, current, onChange }: { tabs: Ta
                 selected ? 'bg-fill text-tint' : 'text-label'
               }`}
             >
-              <Icon aria-hidden size={24} strokeWidth={selected ? 2.4 : 2} />
+              <span className="relative">
+                <Icon aria-hidden size={24} strokeWidth={selected ? 2.4 : 2} />
+                {badge ? (
+                  <span className="absolute -top-1.5 -right-2.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red px-1 text-[11px] leading-none font-semibold text-white tabular">
+                    {badge > 99 ? '99+' : badge}
+                  </span>
+                ) : null}
+              </span>
               {label}
+              {badge ? <span className="sr-only">, {badge} items</span> : null}
             </button>
           )
         })}

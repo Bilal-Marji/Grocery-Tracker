@@ -26,6 +26,7 @@ export function Cell({
   chevron,
   onClick,
   tone = 'default',
+  nested = false,
 }: {
   leading?: ReactNode
   title: ReactNode
@@ -35,7 +36,10 @@ export function Cell({
   chevron?: boolean
   onClick?: () => void
   tone?: 'default' | 'tint' | 'destructive'
+  /** Rendered inside a wrapper (e.g. SwipeRow) that is itself the group's row. */
+  nested?: boolean
 }) {
+  const root = nested ? '' : 'group/cell'
   const titleColor = tone === 'tint' ? 'text-tint' : tone === 'destructive' ? 'text-red-text' : 'text-label'
   const body = (
     <>
@@ -59,13 +63,13 @@ export function Cell({
         type="button"
         onPointerDown={() => playSound('tap')}
         onClick={onClick}
-        className="group/cell flex w-full items-stretch transition-colors duration-200 active:bg-surface-pressed active:duration-0"
+        className={`${root} flex w-full items-stretch transition-colors duration-200 active:bg-surface-pressed active:duration-0`}
       >
         {body}
       </button>
     )
   }
-  return <div className="group/cell flex w-full items-stretch">{body}</div>
+  return <div className={`${root} flex w-full items-stretch`}>{body}</div>
 }
 
 /** A text field row: label on the left, input filling the rest (Settings / Contacts style). */

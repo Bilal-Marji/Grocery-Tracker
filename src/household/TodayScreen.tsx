@@ -1,5 +1,7 @@
-import { Refrigerator, ShoppingCart, Users } from 'lucide-react'
+import { ListChecks, Refrigerator, ShoppingCart, Users } from 'lucide-react'
 import { addDays, daysBetween, localDateIn, nextShoppingDate } from '../domain/schedule'
+import type { HouseholdData } from '../data/useHouseholdData'
+import { Button } from '../ui/ios/Button'
 import { Avatar } from '../ui/ios/IconTile'
 import { LargeTitleScreen } from '../ui/ios/Screen'
 import { SummaryCard } from '../ui/ios/SummaryCard'
@@ -28,16 +30,33 @@ function tripDetail(today: string, trip: string): string {
 export function TodayScreen({
   membership,
   members,
+  data,
+  tickedCount,
   onOpenHousehold,
+  onOpenList,
+  onOpenPantry,
+  onStartTrip,
 }: {
   membership: Membership
   members: MembersState
+  data: HouseholdData | null
+  tickedCount: number
   onOpenHousehold: () => void
+  onOpenList: () => void
+  onOpenPantry: () => void
+  onStartTrip: () => void
 }) {
   const today = localDateIn(membership.timezone)
   const trip = nextShoppingDate(today, membership.shoppingDow)
   const following = nextShoppingDate(addDays(trip, 1), membership.shoppingDow)
   const people = members.members ?? []
+  const shopping = Boolean(data?.trip?.startedAt)
+  const store = data?.trip?.storeId ? data.storeById.get(data.trip.storeId)?.name : null
+
+  const active = data?.items.filter((i) => !i.archived) ?? []
+  const out = active.filter((i) => data?.stock.get(i.id)?.status === 'out')
+  const low = active.filter((i) => data?.stock.get(i.id)?.status === 'low')
+  const listCount = data?.list.length ?? 0
 
   return (
     <LargeTitleScreen title="Today" subtitle={formatDay(today, { weekday: 'long', month: 'long', day: 'numeric' })} bottomInset>
@@ -45,25 +64,73 @@ export function TodayScreen({
         Hi {membership.displayName}! <span className="text-label-2">Here's how things look at {membership.householdName}.</span>
       </p>
 
-      <SummaryCard icon={ShoppingCart} label="Next Trip">
-        <div>
-          <p className="text-title1 font-bold">{tripHeadline(today, trip)}</p>
-          <p className="text-subhead text-label-2">{tripDetail(today, trip)}</p>
-        </div>
-        <p className="border-t border-separator pt-2.5 text-footnote text-label-2">
-          {daysBetween(today, trip) === 0
-            ? `Not going today? The next one is ${formatDay(following, { weekday: 'long', month: 'short', day: 'numeric' })}.`
-            : 'Trips start whenever you tap Start, so a midweek run works too.'}
-        </p>
-      </SummaryCard>
+      {shopping ? (
+        <SummaryCard icon={ShoppingCart} label="Shopping Now" note={store ?? undefined} onClick={onOpenList}>
+          <div>
+            <p className="text-title1 font-bold tabular">
+              {tickedCount} of {listCount}
+            </p>
+            <p className="text-subhead text-label-2">in the cart so far. Tap to keep going.</p>
+          </div>
+        </SummaryCard>
+      ) : (
+        <SummaryCard icon={ShoppingCart} label="Next Trip">
+          <div>
+            <p className="text-title1 font-bold">{tripHeadline(today, trip)}</p>
+            <p className="text-subhead text-label-2">{tripDetail(today, trip)}</p>
+          </div>
+          {data && (
+            <div className="pt-1">
+              <Button variant={daysBetween(today, trip) === 0 ? 'filled' : 'tinted'} onClick={onStartTrip}>
+                Start Trip
+              </Button>
+            </div>
+          )}
+          <p className="border-t border-separator pt-2.5 text-footnote text-label-2">
+            {daysBetween(today, trip) === 0
+              ? `Not going today? The next one is ${formatDay(following, { weekday: 'long', month: 'short', day: 'numeric' })}.`
+              : 'Trips start whenever you tap Start, so a midweek run works too.'}
+          </p>
+        </SummaryCard>
+      )}
 
-      <SummaryCard icon={Refrigerator} label="Pantry" accent="orange">
+      <SummaryCard icon={ListChecks} label="Grocery List" onClick={onOpenList}>
         <div>
-          <p className="text-headline font-semibold">Nothing tracked yet</p>
-          <p className="text-subhead text-label-2">
-            Soon you'll add your staples here, and we'll keep an eye on what's running low so nobody has to check the fridge.
+          <p className="text-title1 font-bold tabular">{listCount === 0 ? 'All set' : `${listCount} to get`}</p>
+          <p className="truncate text-subhead text-label-2">
+            {listCount === 0
+              ? "Nothing's running low right now."
+              : data?.list
+                  .slice(0, 4)
+                  .map((e) => data.itemById.get(e.itemId)?.name)
+                  .filter(Boolean)
+                  .join(', ') + (listCount > 4 ? '…' : '')}
           </p>
         </div>
+      </SummaryCard>
+
+      <SummaryCard icon={Refrigerator} label="Pantry" accent="orange" onClick={onOpenPantry}>
+        {active.length === 0 ? (
+          <div>
+            <p className="text-headline font-semibold">Nothing tracked yet</p>
+            <p className="text-subhead text-label-2">Add your staples and we'll keep an eye on what's running low, so nobody has to check the fridge.</p>
+          </div>
+        ) : (
+          <div className="flex gap-6">
+            <div>
+              <p className="text-title1 font-bold text-red-text tabular">{out.length}</p>
+              <p className="text-subhead text-label-2">all gone</p>
+            </div>
+            <div>
+              <p className="text-title1 font-bold text-orange-text tabular">{low.length}</p>
+              <p className="text-subhead text-label-2">running low</p>
+            </div>
+            <div>
+              <p className="text-title1 font-bold tabular">{active.length - out.length - low.length}</p>
+              <p className="text-subhead text-label-2">fine</p>
+            </div>
+          </div>
+        )}
       </SummaryCard>
 
       <SummaryCard icon={Users} label="Household" accent="blue" onClick={onOpenHousehold}>
@@ -76,11 +143,7 @@ export function TodayScreen({
             ))}
           </div>
           <p className="min-w-0 flex-1 truncate text-subhead text-label-2">
-            {people.length === 0
-              ? 'Loading…'
-              : people.length === 1
-                ? 'Just you so far. Invite the others!'
-                : people.map((m) => m.displayName).join(', ')}
+            {people.length === 0 ? 'Loading…' : people.length === 1 ? 'Just you so far. Invite the others!' : people.map((m) => m.displayName).join(', ')}
           </p>
         </div>
       </SummaryCard>

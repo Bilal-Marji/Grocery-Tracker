@@ -264,6 +264,85 @@ describe('inventory events are append-only and well-formed', () => {
   })
 })
 
+describe('stores, brands and prices', () => {
+  it('seeds the usual Ontario chains for every new household', async () => {
+    const rows = await as<{ name: string }>(db, OWNER, `select name from public.store where household_id = $1 order by sort`, [homeId])
+    expect(rows.map((r) => r.name)).toContain('Costco')
+    expect(rows.map((r) => r.name)).toContain("Longo's")
+    expect(rows).toHaveLength(12)
+  })
+
+  it('keeps stores private to their household', async () => {
+    expect(await as(db, OUTSIDER, `select * from public.store where household_id = $1`, [homeId])).toHaveLength(0)
+  })
+
+  it('lets an item record a brand and a store from its own household only', async () => {
+    const [costco] = await as<{ id: string }>(db, OWNER, `select id from public.store where household_id = $1 and name = 'Costco'`, [homeId])
+    await as(db, OWNER, `update public.item set brand = 'Kirkland', store_id = $2 where id = $1`, [milkId, costco!.id])
+    const [otherStore] = await as<{ id: string }>(db, OUTSIDER, `select id from public.store where household_id = $1 limit 1`, [otherHomeId])
+    await expect(as(db, OWNER, `update public.item set store_id = $2 where id = $1`, [milkId, otherStore!.id])).rejects.toThrow(/foreign key/)
+  })
+
+  it('records a price only on purchases', async () => {
+    await insertEvent(OWNER, { household_id: homeId, item_id: milkId, type: 'purchase', qty_base: 2000, price_cents: 549 })
+    await expect(
+      insertEvent(OWNER, { household_id: homeId, item_id: milkId, type: 'use', qty_base: 500, price_cents: 100 }),
+    ).rejects.toThrow(/inventory_event_price_only_on_purchase/)
+  })
+
+  it('rejects duplicate store names', async () => {
+    await expect(as(db, PARTNER, `insert into public.store (household_id, name) values ($1, ' costco ')`, [homeId])).rejects.toThrow(/store_household_name_uq/)
+  })
+})
+
+describe('trip lifecycle', () => {
+  let tripId: string
+  let eggsId: string
+
+  it('keeps exactly one open trip, even when asked twice', async () => {
+    const [a] = await as<{ id: string }>(db, OWNER, `select public.ensure_open_trip($1, '2026-11-01') as id`, [homeId])
+    const [b] = await as<{ id: string }>(db, PARTNER, `select public.ensure_open_trip($1, '2026-11-01') as id`, [homeId])
+    expect(a!.id).toBe(b!.id)
+    tripId = a!.id
+    const [eggs] = await as<{ id: string }>(db, OWNER, `select id from public.item where household_id = $1 and name = 'Eggs'`, [homeId])
+    eggsId = eggs!.id
+  })
+
+  it('does not let outsiders open or finish trips', async () => {
+    await expect(as(db, OUTSIDER, `select public.finish_trip($1, '[]'::jsonb, '2026-11-08')`, [tripId])).rejects.toThrow(/trip not found/)
+  })
+
+  it('finishes a trip atomically and carries unbought pins forward', async () => {
+    await as(db, OWNER, `insert into public.list_override (household_id, item_id, trip_id, action) values ($1, $2, $3, 'pin'), ($1, $4, $3, 'pin')`, [
+      homeId,
+      milkId,
+      tripId,
+      eggsId,
+    ])
+    const purchases = JSON.stringify([{ item_id: milkId, qty_base: 4000, price_cents: 1099 }])
+    const [next] = await as<{ id: string }>(db, PARTNER, `select public.finish_trip($1, $2::jsonb, '2026-11-08') as id`, [tripId, purchases])
+    expect(next!.id).not.toBe(tripId)
+
+    const [done] = await as<{ completed: boolean }>(db, OWNER, `select completed_at is not null as completed from public.shopping_trip where id = $1`, [tripId])
+    expect(done!.completed).toBe(true)
+    const bought = await as<{ price_cents: number; member_id: string }>(db, OWNER, `select price_cents, member_id from public.inventory_event where trip_id = $1`, [tripId])
+    expect(bought).toEqual([{ price_cents: 1099, member_id: PARTNER }])
+    const carried = await as<{ item_id: string }>(db, OWNER, `select item_id from public.list_override where trip_id = $1`, [next!.id])
+    expect(carried).toEqual([{ item_id: eggsId }])
+  })
+
+  it('refuses to finish the same trip twice', async () => {
+    await expect(as(db, OWNER, `select public.finish_trip($1, '[]'::jsonb, '2026-11-08')`, [tripId])).rejects.toThrow(/already finished/)
+  })
+
+  it('plans the following week when the date already had a finished trip', async () => {
+    const [open] = await as<{ id: string; planned_for: string }>(db, OWNER, `select id, planned_for::text from public.shopping_trip where household_id = $1 and completed_at is null`, [homeId])
+    const [next] = await as<{ id: string }>(db, OWNER, `select public.finish_trip($1, '[]'::jsonb, $2::date) as id`, [open!.id, open!.planned_for])
+    const [row] = await as<{ planned_for: string }>(db, OWNER, `select planned_for::text from public.shopping_trip where id = $1`, [next!.id])
+    expect(row!.planned_for > open!.planned_for).toBe(true)
+  })
+})
+
 describe('grocery list overrides', () => {
   it('keeps at most one override per item per trip', async () => {
     const [trip] = await as<{ id: string }>(
