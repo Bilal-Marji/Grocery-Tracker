@@ -15,6 +15,9 @@ coverage/
 # Local tool output
 .playwright-mcp/
 .wrangler/
+.impeccable/live/
+.impeccable/review/
+.impeccable/config.local.json
 
 # Editors / OS
 .vscode/*

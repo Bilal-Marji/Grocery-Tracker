@@ -1,21 +1,167 @@
 @import "tailwindcss";
 
-@theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --color-brand: #15803d;
-  --color-brand-strong: #166534;
-  --color-brand-soft: #dcfce7;
+/*
+ * iOS design tokens. Semantic colours follow UIKit's system palette, tuned so every text pairing
+ * passes WCAG AA (secondary label is a touch stronger than stock iOS). Spacing is fixed in px so a
+ * larger text size grows the type, not the layout (see src/lib/textScale.ts).
+ */
+:root {
+  color-scheme: light dark;
+  font-size: 17px;
+
+  --ios-bg: #f2f2f7;
+  --ios-surface: #ffffff;
+  --ios-surface-pressed: #e5e5ea;
+  --ios-fill: rgb(118 118 128 / 0.12);
+  --ios-label: #000000;
+  --ios-label-2: rgb(60 60 67 / 0.76);
+  --ios-label-3: rgb(60 60 67 / 0.36);
+  --ios-separator: rgb(60 60 67 / 0.2);
+  --ios-tint: #15803d;
+  --ios-tint-button: #15803d;
+  --ios-tint-soft: rgb(21 128 61 / 0.12);
+  --ios-orange: #ff9500;
+  --ios-orange-text: #c93400;
+  --ios-red: #ff3b30;
+  --ios-red-text: #d70015;
+  --ios-blue: #007aff;
+  --ios-blue-text: #0040dd;
+  --ios-purple: #af52de;
+  --ios-pink: #ff2d55;
+  --ios-teal: #30b0c7;
+  --ios-material: rgb(249 249 249 / 0.78);
+  --ios-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ios-bg: #000000;
+    --ios-surface: #1c1c1e;
+    --ios-surface-pressed: #2c2c2e;
+    --ios-fill: rgb(118 118 128 / 0.24);
+    --ios-label: #ffffff;
+    --ios-label-2: rgb(235 235 245 / 0.62);
+    --ios-label-3: rgb(235 235 245 / 0.3);
+    --ios-separator: rgb(84 84 88 / 0.6);
+    --ios-tint: #30d158;
+    --ios-tint-button: #1f7a35;
+    --ios-tint-soft: rgb(48 209 88 / 0.16);
+    --ios-orange: #ff9f0a;
+    --ios-orange-text: #ffb340;
+    --ios-red: #ff453a;
+    --ios-red-text: #ff6961;
+    --ios-blue: #0a84ff;
+    --ios-blue-text: #409cff;
+    --ios-purple: #bf5af2;
+    --ios-pink: #ff375f;
+    --ios-teal: #40c8e0;
+    --ios-material: rgb(30 30 30 / 0.72);
+    --ios-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.5);
+  }
+}
+
+@theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --spacing: 4px;
+
+  --color-bg: var(--ios-bg);
+  --color-surface: var(--ios-surface);
+  --color-surface-pressed: var(--ios-surface-pressed);
+  --color-fill: var(--ios-fill);
+  --color-label: var(--ios-label);
+  --color-label-2: var(--ios-label-2);
+  --color-label-3: var(--ios-label-3);
+  --color-separator: var(--ios-separator);
+  --color-tint: var(--ios-tint);
+  --color-tint-button: var(--ios-tint-button);
+  --color-tint-soft: var(--ios-tint-soft);
+  --color-orange: var(--ios-orange);
+  --color-orange-text: var(--ios-orange-text);
+  --color-red: var(--ios-red);
+  --color-red-text: var(--ios-red-text);
+  --color-blue: var(--ios-blue);
+  --color-blue-text: var(--ios-blue-text);
+  --color-purple: var(--ios-purple);
+  --color-pink: var(--ios-pink);
+  --color-teal: var(--ios-teal);
+  --color-material: var(--ios-material);
+
+  --radius-group: 20px;
+  --radius-tile: 8px;
+  --shadow-card: var(--ios-shadow);
+
+  /* iOS text styles, in rem of the Body size (17pt). */
+  --text-largetitle: 2rem;
+  --text-largetitle--line-height: 1.206;
+  --text-largetitle--letter-spacing: -0.02em;
+  --text-title1: 1.647rem;
+  --text-title1--line-height: 1.214;
+  --text-title1--letter-spacing: -0.015em;
+  --text-title2: 1.294rem;
+  --text-title2--line-height: 1.273;
+  --text-title2--letter-spacing: -0.01em;
+  --text-title3: 1.176rem;
+  --text-title3--line-height: 1.25;
+  --text-body: 1rem;
+  --text-body--line-height: 1.294;
+  --text-callout: 0.941rem;
+  --text-callout--line-height: 1.3125;
+  --text-subhead: 0.882rem;
+  --text-subhead--line-height: 1.333;
+  --text-footnote: 0.765rem;
+  --text-footnote--line-height: 1.385;
+  --text-caption: 0.706rem;
+  --text-caption--line-height: 1.333;
+
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+/*
+ * Press feedback: snaps down instantly on touch (UIKit highlights on touch-down), then springs back
+ * with a small overshoot on release. The bounce is the house signature; keep it subtle.
+ */
+@utility press {
+  transition:
+    transform 340ms var(--ease-spring),
+    opacity 200ms ease-out,
+    background-color 200ms ease-out;
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+    opacity: 0.78;
+    transition-duration: 90ms;
+    transition-timing-function: ease-out;
+  }
 }
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
+    font-family: var(--font-sans);
+    background: var(--ios-bg);
   }
 
   body {
-    @apply bg-stone-100 text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100;
+    @apply bg-bg text-body text-label antialiased;
     overscroll-behavior-y: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  input,
+  textarea,
+  select,
+  button {
+    font: inherit;
+    color: inherit;
+  }
+
+  input,
+  textarea,
+  [data-selectable] {
+    -webkit-user-select: text;
+    user-select: text;
   }
 
   /* iOS Safari zooms into any input with text smaller than 16px. */
@@ -23,5 +169,38 @@
   select,
   textarea {
     font-size: max(16px, 1rem);
+  }
+
+  ::selection {
+    background: var(--ios-tint-soft);
+  }
+
+  input,
+  textarea {
+    caret-color: var(--ios-tint);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ios-tint);
+    outline-offset: 2px;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --ios-material: var(--ios-surface);
   }
 }

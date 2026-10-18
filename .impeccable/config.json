@@ -1,0 +1,23 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "bounce-easing",
+        "value": "cubic-bezier(0.34, 1.45, 0.64, 1)",
+        "createdAt": "2026-10-18T07:16:41.291Z",
+        "reason": "user confirmed: chose 'Native with a bit of bounce' for presses, 2026-10-18"
+      },
+      {
+        "rule": "design-system-font-size",
+        "value": "17px",
+        "files": [
+          "src/index.css"
+        ],
+        "createdAt": "2026-10-18T07:16:41.654Z",
+        "reason": "root rem anchor: 17px is the iOS Body size that 1rem maps to; text scale clamps it 17-21px"
+      }
+    ]
+  }
+}

@@ -1,10 +1,24 @@
-import { StrictMode } from 'react'
+import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import { applyBoundedTextScale } from './lib/textScale'
+import { unlockAudioOnFirstTap } from './lib/sound'
 import './index.css'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+applyBoundedTextScale()
+unlockAudioOnFirstTap()
+// iOS Safari only applies :active press states once a touch listener exists on the page.
+document.addEventListener('touchstart', () => undefined, { passive: true })
+
+async function rootElement(): Promise<ReactNode> {
+  const preview = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('preview') : null
+  if (preview) {
+    const { PreviewApp } = await import('./dev/Preview')
+    return <PreviewApp screen={preview} />
+  }
+  return <App />
+}
+
+void rootElement().then((element) => {
+  createRoot(document.getElementById('root')!).render(<StrictMode>{element}</StrictMode>)
+})
