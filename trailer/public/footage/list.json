@@ -1,0 +1,67 @@
+{
+  "name": "list",
+  "view": {
+    "width": 390,
+    "height": 844
+  },
+  "scale": 3,
+  "safe": {
+    "top": 47,
+    "bottom": 34,
+    "left": 0,
+    "right": 0
+  },
+  "duration": 11.415,
+  "frames": 190,
+  "events": [
+    {
+      "t": 0.488,
+      "type": "ready"
+    },
+    {
+      "t": 1.193,
+      "type": "swipe",
+      "x": 330,
+      "y": 110,
+      "x2": 60,
+      "y2": 118,
+      "ms": 923,
+      "label": "Swipe to list"
+    },
+    {
+      "t": 4.739,
+      "type": "tap",
+      "x": 195,
+      "y": 499.5104217529297,
+      "label": "Open list item"
+    },
+    {
+      "t": 6.181,
+      "type": "tap",
+      "x": 334.5,
+      "y": 623.96875,
+      "label": "More"
+    },
+    {
+      "t": 7.132,
+      "type": "tap",
+      "x": 40.966148376464844,
+      "y": 583.9791870117188,
+      "label": "Done"
+    },
+    {
+      "t": 8.154,
+      "type": "swipe",
+      "x": 330,
+      "y": 110,
+      "x2": 60,
+      "y2": 118,
+      "ms": 1035,
+      "label": "Swipe to pantry"
+    },
+    {
+      "t": 11.415,
+      "type": "end"
+    }
+  ]
+}

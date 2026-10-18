@@ -1,0 +1,46 @@
+{
+  "name": "dark",
+  "view": {
+    "width": 390,
+    "height": 844
+  },
+  "scale": 3,
+  "safe": {
+    "top": 47,
+    "bottom": 34,
+    "left": 0,
+    "right": 0
+  },
+  "duration": 6.654,
+  "frames": 102,
+  "events": [
+    {
+      "t": 0.478,
+      "type": "ready"
+    },
+    {
+      "t": 1.391,
+      "type": "swipe",
+      "x": 330,
+      "y": 110,
+      "x2": 60,
+      "y2": 118,
+      "ms": 910,
+      "label": "Swipe"
+    },
+    {
+      "t": 3.608,
+      "type": "swipe",
+      "x": 330,
+      "y": 110,
+      "x2": 60,
+      "y2": 118,
+      "ms": 919,
+      "label": "Swipe"
+    },
+    {
+      "t": 6.654,
+      "type": "end"
+    }
+  ]
+}

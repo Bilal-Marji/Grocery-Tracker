@@ -1,0 +1,81 @@
+{
+  "name": "add",
+  "view": {
+    "width": 390,
+    "height": 844
+  },
+  "scale": 3,
+  "safe": {
+    "top": 47,
+    "bottom": 34,
+    "left": 0,
+    "right": 0
+  },
+  "duration": 11.66,
+  "frames": 126,
+  "events": [
+    {
+      "t": 0.48,
+      "type": "ready"
+    },
+    {
+      "t": 0.985,
+      "type": "scroll",
+      "x": 195,
+      "y": 520,
+      "dy": 160,
+      "label": "Scroll down"
+    },
+    {
+      "t": 2.095,
+      "type": "tap",
+      "x": 195,
+      "y": 628.125,
+      "label": "Add an item"
+    },
+    {
+      "t": 3.489,
+      "type": "tap",
+      "x": 257.1666717529297,
+      "y": 158.0182342529297,
+      "label": "Name"
+    },
+    {
+      "t": 3.84,
+      "type": "typing",
+      "text": "Greek yogurt",
+      "label": "Name"
+    },
+    {
+      "t": 5.757,
+      "type": "tap",
+      "x": 257.1666717529297,
+      "y": 202.0182342529297,
+      "label": "Brand"
+    },
+    {
+      "t": 6.113,
+      "type": "typing",
+      "text": "Oikos",
+      "label": "Brand"
+    },
+    {
+      "t": 7.249,
+      "type": "tap",
+      "x": 268.8333409652114,
+      "y": 246.52084350585938,
+      "label": "Usual store"
+    },
+    {
+      "t": 8.636,
+      "type": "tap",
+      "x": 353.4895935058594,
+      "y": 104.52083587646484,
+      "label": "Add"
+    },
+    {
+      "t": 11.66,
+      "type": "end"
+    }
+  ]
+}

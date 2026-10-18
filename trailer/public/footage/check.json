@@ -1,0 +1,41 @@
+{
+  "name": "check",
+  "view": {
+    "width": 390,
+    "height": 844
+  },
+  "scale": 3,
+  "safe": {
+    "top": 47,
+    "bottom": 34,
+    "left": 0,
+    "right": 0
+  },
+  "duration": 6.309,
+  "frames": 42,
+  "events": [
+    {
+      "t": 0.496,
+      "type": "ready"
+    },
+    {
+      "t": 1.412,
+      "type": "scroll",
+      "x": 195,
+      "y": 520,
+      "dy": 180,
+      "label": "Scroll today"
+    },
+    {
+      "t": 3.284,
+      "type": "tap",
+      "x": 83.66667175292969,
+      "y": 374.96356201171875,
+      "label": "Plenty"
+    },
+    {
+      "t": 6.309,
+      "type": "end"
+    }
+  ]
+}

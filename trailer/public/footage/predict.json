@@ -1,0 +1,63 @@
+{
+  "name": "predict",
+  "view": {
+    "width": 390,
+    "height": 844
+  },
+  "scale": 3,
+  "safe": {
+    "top": 47,
+    "bottom": 34,
+    "left": 0,
+    "right": 0
+  },
+  "duration": 11.641,
+  "frames": 92,
+  "events": [
+    {
+      "t": 0.491,
+      "type": "ready"
+    },
+    {
+      "t": 1.122,
+      "type": "tap",
+      "x": 195,
+      "y": 229.48438262939453,
+      "label": "Open milk"
+    },
+    {
+      "t": 3.864,
+      "type": "scroll",
+      "x": 195,
+      "y": 600,
+      "dy": 520,
+      "label": "Scroll sheet"
+    },
+    {
+      "t": 5.993,
+      "type": "scroll",
+      "x": 195,
+      "y": 600,
+      "dy": -520,
+      "label": "Scroll back"
+    },
+    {
+      "t": 7.436,
+      "type": "tap",
+      "x": 287.5,
+      "y": 483.40625,
+      "label": "All gone"
+    },
+    {
+      "t": 8.858,
+      "type": "tap",
+      "x": 195,
+      "y": 579.4166870117188,
+      "label": "Yesterday"
+    },
+    {
+      "t": 11.641,
+      "type": "end"
+    }
+  ]
+}

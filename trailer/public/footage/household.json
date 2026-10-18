@@ -1,0 +1,68 @@
+{
+  "name": "household",
+  "view": {
+    "width": 390,
+    "height": 844
+  },
+  "scale": 3,
+  "safe": {
+    "top": 47,
+    "bottom": 34,
+    "left": 0,
+    "right": 0
+  },
+  "duration": 10.122,
+  "frames": 104,
+  "events": [
+    {
+      "t": 0.493,
+      "type": "ready"
+    },
+    {
+      "t": 1.323,
+      "type": "tap",
+      "x": 332.5,
+      "y": 664.5416870117188,
+      "label": "Sounds off"
+    },
+    {
+      "t": 2.251,
+      "type": "tap",
+      "x": 332.5,
+      "y": 664.5416870117188,
+      "label": "Sounds on"
+    },
+    {
+      "t": 3.271,
+      "type": "tap",
+      "x": 195,
+      "y": 525.0104370117188,
+      "label": "Invite"
+    },
+    {
+      "t": 4.287,
+      "type": "tap",
+      "x": 257.1666717529297,
+      "y": 638.0494995117188,
+      "label": "Email"
+    },
+    {
+      "t": 4.643,
+      "type": "typing",
+      "text": "nora@example.com",
+      "label": "Email"
+    },
+    {
+      "t": 7.455,
+      "type": "scroll",
+      "x": 195,
+      "y": 520,
+      "dy": 400,
+      "label": "Scroll down"
+    },
+    {
+      "t": 10.122,
+      "type": "end"
+    }
+  ]
+}

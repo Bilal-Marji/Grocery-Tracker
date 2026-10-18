@@ -26,3 +26,10 @@ coverage/
 .DS_Store
 Thumbs.db
 *.log
+
+# Trailer build artifacts (re-created by npm run record / npm run sounds / npm run render)
+trailer/out/
+trailer/public/footage/*.mp4
+trailer/public/footage/_tmp_*/
+trailer/public/music/
+trailer/public/sfx/

@@ -1,0 +1,119 @@
+{
+  "name": "trip",
+  "view": {
+    "width": 390,
+    "height": 844
+  },
+  "scale": 3,
+  "safe": {
+    "top": 47,
+    "bottom": 34,
+    "left": 0,
+    "right": 0
+  },
+  "duration": 16.021,
+  "frames": 354,
+  "events": [
+    {
+      "t": 0.492,
+      "type": "ready"
+    },
+    {
+      "t": 1.111,
+      "type": "scroll",
+      "x": 195,
+      "y": 520,
+      "dy": 500,
+      "label": "Scroll to start"
+    },
+    {
+      "t": 2.454,
+      "type": "tap",
+      "x": 195,
+      "y": 676.8958740234375,
+      "label": "Start trip"
+    },
+    {
+      "t": 3.708,
+      "type": "tap",
+      "x": 195,
+      "y": 435.5104217529297,
+      "label": "Costco"
+    },
+    {
+      "t": 4.332,
+      "type": "tap",
+      "x": 195,
+      "y": 761,
+      "label": "Start shopping"
+    },
+    {
+      "t": 5.668,
+      "type": "scroll",
+      "x": 195,
+      "y": 520,
+      "dy": -600,
+      "label": "Scroll to top"
+    },
+    {
+      "t": 6.786,
+      "type": "tap",
+      "x": 195,
+      "y": 311.48439025878906,
+      "label": "Tick 1"
+    },
+    {
+      "t": 7.378,
+      "type": "tap",
+      "x": 195,
+      "y": 373.9635467529297,
+      "label": "Tick 2"
+    },
+    {
+      "t": 7.977,
+      "type": "tap",
+      "x": 195,
+      "y": 492.4531555175781,
+      "label": "Tick 3"
+    },
+    {
+      "t": 9.018,
+      "type": "scroll",
+      "x": 195,
+      "y": 520,
+      "dy": 600,
+      "label": "Scroll to finish"
+    },
+    {
+      "t": 10.135,
+      "type": "tap",
+      "x": 195,
+      "y": 624.8698120117188,
+      "label": "Finish trip"
+    },
+    {
+      "t": 11.465,
+      "type": "tap",
+      "x": 302,
+      "y": 291.4974060058594,
+      "label": "Price"
+    },
+    {
+      "t": 11.822,
+      "type": "typing",
+      "text": "5.49",
+      "label": "Price"
+    },
+    {
+      "t": 12.835,
+      "type": "tap",
+      "x": 195,
+      "y": 776.53125,
+      "label": "Finish"
+    },
+    {
+      "t": 16.021,
+      "type": "end"
+    }
+  ]
+}

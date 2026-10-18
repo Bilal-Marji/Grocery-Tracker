@@ -1,0 +1,90 @@
+{
+  "name": "setup",
+  "view": {
+    "width": 390,
+    "height": 844
+  },
+  "scale": 3,
+  "safe": {
+    "top": 47,
+    "bottom": 34,
+    "left": 0,
+    "right": 0
+  },
+  "duration": 12.706,
+  "frames": 210,
+  "events": [
+    {
+      "t": 0.487,
+      "type": "ready"
+    },
+    {
+      "t": 1.122,
+      "type": "tap",
+      "x": 195,
+      "y": 385.9375,
+      "label": "Set up staples"
+    },
+    {
+      "t": 2.402,
+      "type": "tap",
+      "x": 46,
+      "y": 682,
+      "label": "Untick apples"
+    },
+    {
+      "t": 3.233,
+      "type": "tap",
+      "x": 46,
+      "y": 682,
+      "label": "Tick apples"
+    },
+    {
+      "t": 4.049,
+      "type": "tap",
+      "x": 195,
+      "y": 761,
+      "label": "Next"
+    },
+    {
+      "t": 5.272,
+      "type": "tap",
+      "x": 302.33333587646484,
+      "y": 252.484375,
+      "label": "Milk: none"
+    },
+    {
+      "t": 5.898,
+      "type": "tap",
+      "x": 195.00000762939453,
+      "y": 616.4635620117188,
+      "label": "Bread: a little"
+    },
+    {
+      "t": 6.62,
+      "type": "scroll",
+      "x": 195,
+      "y": 600,
+      "dy": 900,
+      "label": "Scroll down"
+    },
+    {
+      "t": 7.883,
+      "type": "tap",
+      "x": 195,
+      "y": 761.1146240234375,
+      "label": "Next"
+    },
+    {
+      "t": 9.311,
+      "type": "tap",
+      "x": 195,
+      "y": 270.9895935058594,
+      "label": "Smart guesses"
+    },
+    {
+      "t": 12.706,
+      "type": "end"
+    }
+  ]
+}
