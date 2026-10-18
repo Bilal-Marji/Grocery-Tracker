@@ -14,6 +14,7 @@ coverage/
 
 # Local tool output
 .playwright-mcp/
+.wrangler/
 
 # Editors / OS
 .vscode/*

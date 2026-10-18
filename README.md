@@ -5,7 +5,7 @@ and keeps a living shopping list for the weekly trip. Installed on iPhone from S
 (Add to Home Screen); no App Store.
 
 **Stack:** React + Vite + TypeScript + Tailwind (installable PWA) · Supabase (Postgres, Row Level
-Security, email + password auth, Realtime) · Cloudflare Pages hosting. All free tiers.
+Security, email + password auth, Realtime) · Cloudflare Workers static-assets hosting. All free tiers.
 
 ## Status
 
@@ -23,6 +23,7 @@ PWA shell, CI. Inventory, quick logging and the automatic list come in Phase 1 a
 | `npm run icons` | Regenerate app icons from `public/favicon.svg` |
 | `npm run db:push` | Apply `supabase/migrations` to the linked Supabase project |
 | `npm run db:types` | Regenerate `src/lib/database.types.ts` from the linked project |
+| `npm run deploy` | Test, build, secret-scan and upload to Cloudflare |
 
 ## Layout
 
@@ -60,13 +61,17 @@ and the anonymous role can only call `keepalive()`.
 6. **Project Settings > API Keys:** copy the Project URL and the **publishable** key into
    `.env.local` (see `.env.example`). Never use the secret / service_role key in the app.
 
-### 2. Cloudflare Pages
+### 2. Cloudflare (Workers static assets, the successor to Pages)
 
-1. **Workers & Pages > Create > Pages > Connect to Git**, grant access to
-   `Bilal-Marji/Grocery-Tracker` only.
-2. Build command `npm run build`, output directory `dist`.
-3. Environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`.
-4. Every push to `main` redeploys. `public/_headers` adds a strict CSP and `noindex`.
+Live at `https://grocery-tracker.<account-subdomain>.workers.dev` (config in `wrangler.toml`; the
+account subdomain is set in the dashboard under **Workers & Pages > Your subdomain > Change**).
+
+1. `npx.cmd wrangler login` once (click Allow in the browser).
+2. `npm.cmd run deploy` for every release: runs tests, builds with `.env.local`, refuses to
+   continue if the build contains a secret key (`scripts/check-dist.mjs`), then uploads `dist/`
+   with `wrangler deploy`. `public/_headers` adds a strict CSP and `noindex`.
+
+(`npx.cmd` / `npm.cmd` because this PC's PowerShell blocks `.ps1` scripts.)
 
 ### 3. Keep-alive secrets (optional safety net)
 
@@ -77,6 +82,6 @@ gh secret set SUPABASE_PUBLISHABLE_KEY
 
 ### 4. On each iPhone
 
-Open the `*.pages.dev` address in **Safari** > Share > **Add to Home Screen** > open it from the
+Open the `*.workers.dev` address in **Safari** > Share > **Add to Home Screen** > open it from the
 home screen > sign in (let Keychain save the password). The owner creates the household, then
 invites the other person's email under "Invite someone"; they see the invitation after signing in.

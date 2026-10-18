@@ -1,4 +1,4 @@
-# Cloudflare Pages response headers.
+# Cloudflare static-assets response headers (Workers / Pages `_headers` format).
 # Privacy comes from login + Row Level Security; these headers keep the site unindexed and locked down.
 /*
   X-Robots-Tag: noindex, nofollow, noarchive

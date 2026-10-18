@@ -1,0 +1,13 @@
+# Cloudflare Workers static-assets site (Cloudflare's successor to Pages). Deploy with `npm run deploy`.
+# The app is built locally with .env.local, so no build settings or env vars live in Cloudflare.
+# Address: https://grocery-tracker.<account-subdomain>.workers.dev
+name = "grocery-tracker"
+compatibility_date = "2026-10-18"
+workers_dev = true
+# No per-version preview URLs: one address only.
+preview_urls = false
+
+[assets]
+directory = "./dist"
+# Unknown paths serve index.html so app links keep working.
+not_found_handling = "single-page-application"
