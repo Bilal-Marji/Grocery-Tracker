@@ -157,6 +157,17 @@
     color: inherit;
   }
 
+  /* No double-tap-to-zoom wait on anything tappable: one tap always registers. */
+  button,
+  a,
+  label,
+  input,
+  select,
+  textarea,
+  [role='button'] {
+    touch-action: manipulation;
+  }
+
   input,
   textarea,
   [data-selectable] {

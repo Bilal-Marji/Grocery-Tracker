@@ -146,7 +146,7 @@ export function Toast({ message, id, action, onAction }: { message: ReactNode; i
         visible ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'
       }`}
     >
-      <div className="pointer-events-auto flex min-h-11 w-full max-w-sm items-center gap-3 rounded-full bg-material py-1.5 pr-1.5 pl-5 shadow-card ring-[0.5px] ring-separator backdrop-blur-xl backdrop-saturate-[1.8]">
+      <div className={`${visible ? 'pointer-events-auto' : 'pointer-events-none'} flex min-h-11 w-full max-w-sm items-center gap-3 rounded-full bg-material py-1.5 pr-1.5 pl-5 shadow-card ring-[0.5px] ring-separator backdrop-blur-xl backdrop-saturate-[1.8]`}>
         <span className="flex-1 truncate text-subhead">{message}</span>
         {action && onAction && (
           <button

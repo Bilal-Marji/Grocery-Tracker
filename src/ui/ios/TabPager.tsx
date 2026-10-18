@@ -42,14 +42,18 @@ export function TabPager<K extends string>({
   const width = () => rootRef.current?.offsetWidth ?? window.innerWidth
 
   const onPointerDownCapture = (e: ReactPointerEvent) => {
+    // A new touch means any click from the previous swipe has come and gone (or never will):
+    // never let a stale flag swallow this tap.
+    suppressClick.current = false
     if (e.pointerType === 'mouse' && e.button !== 0) return
     const target = e.target as HTMLElement
     if (target.closest('input, textarea, select, [data-no-pager]')) return
     const atEdge = e.clientX < EDGE || e.clientX > width() - EDGE
-    if (target.closest('[data-swipe-row]') && !atEdge) return
+    const onRow = target.closest('[data-swipe-row]') !== null
+    if (onRow && !atEdge) return
     g.current = { x: e.clientX, y: e.clientY, t: e.timeStamp, lastX: e.clientX, lastT: e.timeStamp, v: 0, lock: null, moved: false }
     // An edge swipe on a row belongs to the pager, not the row.
-    if (atEdge) e.stopPropagation()
+    if (onRow) e.stopPropagation()
   }
 
   const onPointerMoveCapture = (e: ReactPointerEvent) => {

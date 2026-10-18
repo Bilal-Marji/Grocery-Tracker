@@ -44,6 +44,7 @@ export function SwipeRow({
   }
 
   const onPointerDown = (e: ReactPointerEvent) => {
+    suppressClick.current = false // a stale flag from an earlier swipe must not eat this tap
     g.current = { x: e.clientX, y: e.clientY, base: offset, lock: null, moved: false }
   }
   const onPointerMove = (e: ReactPointerEvent) => {
