@@ -99,7 +99,7 @@ export async function createInviteCode(client: Client, householdId: string): Pro
   return data as string
 }
 
-/** Who invited you and to which household; null when the code is unknown, expired or revoked. Works signed out. */
+/** Who invited you and to which household; null when the code is unknown, expired or revoked. Signed-in only, and rate limited. */
 export async function previewInvite(client: Client, code: string): Promise<InvitePreview | null> {
   const { data, error } = await client.rpc('invite_preview', { p_code: code })
   if (error) throw error
@@ -110,6 +110,8 @@ export async function previewInvite(client: Client, code: string): Promise<Invit
 export async function joinWithCode(client: Client, code: string, displayName: string): Promise<string> {
   const { data, error } = await client.rpc('join_with_code', { p_code: code, p_display_name: displayName })
   if (error) throw error
+  // A wrong code answers null (so every guess counts against the limit).
+  if (!data) throw new Error('This invite code is invalid or has expired.')
   return data as string
 }
 

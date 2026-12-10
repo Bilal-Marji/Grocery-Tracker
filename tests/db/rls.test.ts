@@ -320,7 +320,7 @@ describe('grocery list overrides', () => {
     const [trip] = await as<{ id: string }>(
       db,
       OWNER,
-      `insert into public.shopping_trip (household_id, planned_for) values ($1, '2026-10-25') returning id`,
+      `select public.ensure_open_trip($1, '2026-10-25') as id`,
       [homeId],
     )
     await as(db, OWNER, `insert into public.list_override (household_id, item_id, trip_id, action) values ($1, $2, $3, 'pin')`, [
@@ -338,8 +338,15 @@ describe('grocery list overrides', () => {
   })
 
   it('allows only one main trip per date', async () => {
+    const done = `insert into public.shopping_trip (household_id, planned_for, completed_at) values ($1, '2026-09-06', now())`
+    await as(db, PARTNER, done, [homeId])
+    await expect(as(db, PARTNER, done, [homeId])).rejects.toThrow(/shopping_trip_household_id_planned_for_kind_key/)
+  })
+
+  it('allows only one open trip per household', async () => {
+    await as(db, OWNER, `select public.ensure_open_trip($1, '2026-10-25')`, [homeId])
     await expect(
-      as(db, PARTNER, `insert into public.shopping_trip (household_id, planned_for) values ($1, '2026-10-25')`, [homeId]),
-    ).rejects.toThrow(/shopping_trip_household_id_planned_for_kind_key/)
+      as(db, PARTNER, `insert into public.shopping_trip (household_id, planned_for) values ($1, '2026-11-29')`, [homeId]),
+    ).rejects.toThrow(/shopping_trip_one_open_uq/)
   })
 })

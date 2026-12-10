@@ -15,6 +15,11 @@ export function friendlyError(error: unknown): string {
   if (/signups not allowed|signup is disabled/i.test(message)) return "New accounts aren't open yet. Try again soon."
   if (/password should contain|weak password/i.test(message)) return 'Use a password with both letters and numbers, at least 10 characters.'
   if (/token has expired|otp.*(expired|invalid)|invalid.*otp/i.test(message)) return 'That code is wrong or has expired. Send another one.'
+  if (/rate limit exceeded/i.test(message)) return "Whoa, that's a lot at once. Give it a minute and try again."
+  const cap = /household limit reached: (.+)/i.exec(message)
+  if (cap) return `Your household has reached its limit (${cap[1]}).`
+  if (/at most 150 purchases/i.test(message)) return 'That trip has more than 150 items. Finish it in two goes.'
+  if (/unknown time zone/i.test(message)) return "That time zone isn't one we recognise."
   if (/duplicate key/i.test(message)) return 'That already exists.'
   if (/row-level security|permission denied/i.test(message)) return "You don't have permission to do that."
   return message
