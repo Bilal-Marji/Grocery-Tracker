@@ -191,6 +191,7 @@ export function MainTabs({
         open={review}
         data={data}
         ticked={ticks.ticked}
+        prices={prices}
         onClose={() => setReview(false)}
         onFinished={(count) => {
           setReview(false)

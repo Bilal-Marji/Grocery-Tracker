@@ -3,6 +3,7 @@ import { Check } from 'lucide-react'
 import type { HouseholdData, Purchase } from '../data/useHouseholdData'
 import { packageQty, type Item } from '../data/model'
 import { formatPackages, parsePrice } from '../domain/format'
+import { formatCad, type PricedPurchase } from '../domain/prices'
 import { playSound } from '../lib/sound'
 import { Button } from '../ui/ios/Button'
 import { InlineError } from '../ui/ios/Feedback'
@@ -62,17 +63,29 @@ interface Line {
   price: string
 }
 
+/** "Last paid $5.49 at Costco" from the newest priced purchase of this item, if any. */
+function lastPaid(prices: PricedPurchase[] | undefined, itemId: string, storeName: (id: string | null) => string | undefined): string | undefined {
+  let last: PricedPurchase | undefined
+  for (const p of prices ?? []) if (p.itemId === itemId && (!last || p.occurredAt > last.occurredAt)) last = p
+  if (!last) return undefined
+  const store = storeName(last.storeId)
+  return `Last paid ${formatCad(last.priceCents)}${store ? ` at ${store}` : ''}`
+}
+
 /** Quick review at the end of a trip: amounts (pre-filled from the list) and optional prices. */
 export function ReviewTripSheet({
   open,
   data,
   ticked,
+  prices,
   onClose,
   onFinished,
 }: {
   open: boolean
   data: HouseholdData
   ticked: Set<string>
+  /** Priced purchases (from usePrices), for the "Last paid" hint under each price. */
+  prices?: PricedPurchase[]
   onClose: () => void
   onFinished: (count: number) => void
 }) {
@@ -134,7 +147,7 @@ export function ReviewTripSheet({
         const item = data.itemById.get(line.itemId)
         if (!item) return null
         return (
-          <InsetGroup key={line.itemId} header={item.name}>
+          <InsetGroup key={line.itemId} header={item.name} footer={lastPaid(prices, item.id, (id) => (id ? data.storeById.get(id)?.name : undefined))}>
             <StepperCell label={item.pkg?.label ?? 'Amount'} value={line.packs} min={0} max={50} onChange={(n) => update(line.itemId, { packs: n })} format={(n) => (n === 0 ? 'Skip' : formatPackages(n, null))} />
             <PriceCell item={item} value={line.price} onChange={(price) => update(line.itemId, { price })} />
           </InsetGroup>
