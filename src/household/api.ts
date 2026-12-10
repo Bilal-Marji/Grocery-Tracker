@@ -110,6 +110,8 @@ export async function previewInvite(client: Client, code: string): Promise<Invit
 export async function joinWithCode(client: Client, code: string, displayName: string): Promise<string> {
   const { data, error } = await client.rpc('join_with_code', { p_code: code, p_display_name: displayName })
   if (error) throw error
+  // A wrong code answers null (so every guess counts against the limit).
+  if (!data) throw new Error('This invite code is invalid or has expired.')
   return data as string
 }
 

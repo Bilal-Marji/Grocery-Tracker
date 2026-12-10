@@ -72,14 +72,14 @@ describe('invite codes', () => {
     const revoked = await newCode(PARTNER, homeId)
     await as(db, PARTNER, `update public.household_invite_code set revoked_at = now() where code = $1`, [revoked])
     expect(await as(db, LATECOMER, `select * from public.invite_preview($1)`, [revoked])).toEqual([])
-    await expect(as(db, LATECOMER, `select public.join_with_code($1, 'Riley')`, [revoked])).rejects.toThrow(/invalid or has expired/)
+    expect(await as(db, LATECOMER, `select public.join_with_code($1, 'Riley') as id`, [revoked])).toEqual([{ id: null }])
   })
 
   it('rejects an expired code', async () => {
     const expired = await newCode(OWNER, homeId)
     await db.query(`update public.household_invite_code set expires_at = now() - interval '1 minute' where code = $1`, [expired])
     expect(await as(db, LATECOMER, `select * from public.invite_preview($1)`, [expired])).toEqual([])
-    await expect(as(db, LATECOMER, `select public.join_with_code($1, 'Riley')`, [expired])).rejects.toThrow(/invalid or has expired/)
+    expect(await as(db, LATECOMER, `select public.join_with_code($1, 'Riley') as id`, [expired])).toEqual([{ id: null }])
   })
 
   it('keeps a code reusable until it expires', async () => {

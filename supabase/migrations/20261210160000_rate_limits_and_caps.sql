@@ -5,6 +5,8 @@
 --   * Upper bounds on every number, a valid time zone on edit, at most one open trip per household.
 --   * invite_preview needs an account (signed-out callers could guess codes for free).
 --   * pg_graphql is dropped: the app only uses the REST API, so it's just extra surface.
+--   * A blocked or failed call must still count: functions that check a guessable value (invite
+--     codes) answer "no match" instead of raising, so the attempt is committed with its count.
 
 -- =====================================================================================
 -- Rate limiting
@@ -43,6 +45,10 @@ begin
   -- Old windows for this subject are useless; drop them while we're here (cheap: primary key prefix).
   delete from private.rate_limit
   where subject = p_subject and bucket = p_bucket and window_start < now() - interval '2 days';
+  -- Now and then, everyone's stale windows (people who stopped using the app).
+  if random() < 0.001 then
+    delete from private.rate_limit where window_start < now() - interval '2 days';
+  end if;
 end;
 $$;
 revoke all on function private.take(uuid, text, integer, interval) from public, anon, authenticated;
@@ -60,8 +66,34 @@ $$;
 revoke all on function private.take_mine(text, integer, interval) from public, anon;
 grant execute on function private.take_mine(text, integer, interval) to authenticated;
 
+-- Trusted server functions switch the per-person write limit off for their own writes, so a busy
+-- day can never stop someone leaving, deleting their account, or finishing a trip (those have their
+-- own limits). Transaction-local, and set_config isn't reachable through the API.
+create function private.trusted(p_on boolean)
+returns void
+language sql
+set search_path = ''
+as $$
+  select pg_catalog.set_config('grocery.trusted', case when p_on then 'on' else 'off' end, true);
+$$;
+revoke all on function private.trusted(boolean) from public, anon, authenticated;
+
+-- The same for security-invoker RPCs (finish_trip). Only reachable from SQL inside our own
+-- functions: the private schema isn't exposed by the API.
+create function private.trusted_mine(p_on boolean)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  select private.trusted(p_on);
+$$;
+revoke all on function private.trusted_mine(boolean) from public, anon;
+grant execute on function private.trusted_mine(boolean) to authenticated;
+
 -- Every insert and update a person makes, on any household table. Writes made by the database
--- itself (cascades, seed triggers: trigger depth > 1) and by server roles (no auth.uid()) don't count.
+-- itself (cascades, seed triggers: trigger depth > 1), by server roles (no auth.uid()) and by trusted
+-- functions don't count.
 create function private.limit_writes()
 returns trigger
 language plpgsql
@@ -71,7 +103,8 @@ as $$
 declare
   v_uid uuid := auth.uid();
 begin
-  if v_uid is null or pg_catalog.pg_trigger_depth() > 1 then
+  if v_uid is null or pg_catalog.pg_trigger_depth() > 1
+     or pg_catalog.current_setting('grocery.trusted', true) = 'on' then
     return new;
   end if;
   perform private.take(v_uid, 'writes/minute', 300, interval '1 minute');
@@ -105,6 +138,15 @@ security definer
 set search_path = ''
 as $$
 begin
+  -- Updates only matter where they can grow a capped set: un-archiving an item, un-revoking or
+  -- extending a code (both blocked outright below), so nothing else is re-checked on update.
+  if tg_op = 'UPDATE' then
+    if tg_table_name <> 'item' or not (old.archived_at is not null and new.archived_at is null) then
+      return new;
+    end if;
+  end if;
+  -- One writer per household and table at a time, so two inserts can't both slip under a cap.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(tg_table_name), pg_catalog.hashtext(new.household_id::text));
   case tg_table_name
     when 'item' then
       if (select count(*) from public.item i where i.household_id = new.household_id and i.archived_at is null) >= 500 then
@@ -152,6 +194,64 @@ begin
   end loop;
 end;
 $$;
+create trigger item_caps_unarchive before update of archived_at on public.item
+  for each row execute function private.enforce_caps();
+
+-- Rows never move between households or items (that would dodge the caps and the composite keys'
+-- intent). Members only ever change these through fresh rows.
+create function private.freeze_owner_columns()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.household_id is distinct from old.household_id then
+    raise exception 'rows cannot move between households' using errcode = '42501';
+  end if;
+  if tg_table_name in ('package_size', 'list_override') then
+    -- Separate IF: plpgsql would resolve new.item_id even on tables without it.
+    if to_jsonb(new) -> 'item_id' is distinct from to_jsonb(old) -> 'item_id' then
+      raise exception 'rows cannot move between items' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.freeze_owner_columns() from public;
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['item', 'package_size', 'store', 'shopping_trip', 'list_override', 'household_invite_code'] loop
+    execute format(
+      'create trigger %I before update on public.%I for each row execute function private.freeze_owner_columns()',
+      t || '_freeze_owner', t);
+  end loop;
+end;
+$$;
+
+-- Invite codes are made only by create_invite_code (fixed 7-day expiry); members may only revoke,
+-- and a revoked code stays revoked.
+revoke insert on public.household_invite_code from authenticated;
+create function private.revoke_is_final()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if old.revoked_at is not null and new.revoked_at is distinct from old.revoked_at then
+    raise exception 'a revoked code stays revoked' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.revoke_is_final() from public;
+create trigger household_invite_code_revoke_final before update on public.household_invite_code
+  for each row execute function private.revoke_is_final();
+
+-- Package sizes: only what the app edits.
+revoke update on public.package_size from authenticated;
+grant update (label, base_qty, is_default) on public.package_size to authenticated;
 
 -- =====================================================================================
 -- Bounds and validation
@@ -197,6 +297,17 @@ create trigger household_check_timezone before update on public.household
 -- =====================================================================================
 -- One open trip per household
 -- =====================================================================================
+-- Older code could leave a household with two open trips. Keep the earliest (the one the app shows)
+-- and close the rest, so the index below can be built on live data.
+update public.shopping_trip t
+set completed_at = now()
+where t.completed_at is null
+  and exists (
+    select 1 from public.shopping_trip o
+    where o.household_id = t.household_id and o.completed_at is null
+      and (o.planned_for, o.id) < (t.planned_for, t.id)
+  );
+
 create unique index shopping_trip_one_open_uq on public.shopping_trip (household_id) where completed_at is null;
 
 create or replace function public.ensure_open_trip(p_household_id uuid, p_planned_for date)
@@ -258,6 +369,8 @@ begin
     raise exception 'trip already finished' using errcode = '23505';
   end if;
 
+  -- Bounded above (150 rows, 30 trips an hour), so these don't count against the write limit.
+  perform private.trusted_mine(true);
   insert into public.inventory_event (id, household_id, item_id, type, qty_base, price_cents, source, trip_id, occurred_at)
   select coalesce((x ->> 'id')::uuid, gen_random_uuid()), v_trip.household_id, (x ->> 'item_id')::uuid, 'purchase',
          (x ->> 'qty_base')::numeric, (x ->> 'price_cents')::integer, 'shopping', v_trip.id, now()
@@ -279,6 +392,7 @@ begin
       where (x ->> 'item_id')::uuid = o.item_id
     )
   on conflict (item_id, trip_id) do nothing;
+  perform private.trusted_mine(false);
 
   return v_next;
 end;
@@ -385,5 +499,79 @@ begin
   drop extension if exists pg_graphql;
 exception when insufficient_privilege or dependent_objects_still_exist then
   raise notice 'pg_graphql left in place (%); turn it off under Database > Extensions', sqlerrm;
+end;
+$$;
+
+-- =====================================================================================
+-- Leaving never gets stuck behind a write limit; code guesses always count
+-- =====================================================================================
+create or replace function private.leave_household_for(p_user_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r record;
+  v_next uuid;
+begin
+  perform private.trusted(true);
+  for r in
+    select household_id, role from public.household_member where user_id = p_user_id
+  loop
+    delete from public.household_member
+    where household_id = r.household_id and user_id = p_user_id;
+
+    select m.user_id into v_next
+    from public.household_member m
+    where m.household_id = r.household_id
+    order by m.joined_at, m.user_id
+    limit 1;
+
+    if v_next is null then
+      delete from public.household where id = r.household_id;
+    elsif r.role = 'owner'
+      and not exists (
+        select 1 from public.household_member
+        where household_id = r.household_id and role = 'owner'
+      ) then
+      update public.household_member set role = 'owner'
+      where household_id = r.household_id and user_id = v_next;
+    end if;
+  end loop;
+  perform private.trusted(false);
+end;
+$$;
+
+-- A wrong code returns null instead of raising, so the attempt (and its count) is kept.
+create or replace function public.join_with_code(p_code text, p_display_name text)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_household uuid;
+begin
+  if v_uid is null then
+    raise exception 'not authenticated' using errcode = '28000';
+  end if;
+  perform private.take(v_uid, 'join/hour', 10, interval '1 hour');
+  select c.household_id into v_household
+  from public.household_invite_code c
+  where c.code = upper(btrim(p_code))
+    and c.revoked_at is null
+    and c.expires_at > now();
+  if v_household is null then
+    return null;
+  end if;
+  if exists (select 1 from public.household_member m where m.user_id = v_uid) then
+    raise exception 'you already belong to a household' using errcode = '23505';
+  end if;
+
+  insert into public.household_member (household_id, user_id, display_name, role)
+  values (v_household, v_uid, btrim(p_display_name), 'member');
+  return v_household;
 end;
 $$;

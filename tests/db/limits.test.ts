@@ -129,6 +129,75 @@ describe('bounds and validation', () => {
   })
 })
 
+describe('attacks from the security review', () => {
+  it('counts wrong code guesses, so joining cannot be brute-forced', async () => {
+    for (let i = 0; i < 10; i++) {
+      expect(await as(db, STRANGER, `select public.join_with_code('ZZZZZZZZ', 'X') as id`)).toEqual([{ id: null }])
+    }
+    const [code] = await as<{ code: string }>(db, OWNER, `select public.create_invite_code($1) as code`, [homeId])
+    await expect(as(db, STRANGER, `select public.join_with_code($1, 'X')`, [code!.code])).rejects.toThrow(/rate limit exceeded/)
+  })
+
+  it('lets an owner past their daily write limit still leave or delete their account', async () => {
+    await db.query(
+      `insert into private.rate_limit (subject, bucket, window_start, hits)
+       values ($1, 'writes/day', date_bin('1 day', now(), timestamptz '2000-01-01 00:00:00+00'), 8000)
+       on conflict (subject, bucket, window_start) do update set hits = 8000`,
+      [OWNER],
+    )
+    await as(db, OWNER, `select public.delete_my_account()`)
+    const { rows } = await db.query<{ role: string }>(`select role from public.household_member where user_id = $1`, [PARTNER])
+    expect(rows[0]!.role).toBe('owner')
+  })
+
+  it('finishes two full trips in a minute', async () => {
+    const full = JSON.stringify(Array.from({ length: 150 }, () => ({ item_id: itemId, qty_base: 1 })))
+    for (const next of ['2026-12-20', '2026-12-27']) {
+      const [trip] = await as<{ id: string }>(db, OWNER, `select public.ensure_open_trip($1, '2026-12-13') as id`, [homeId])
+      await as(db, OWNER, `select public.finish_trip($1, $2::jsonb, $3::date)`, [trip!.id, full, next])
+    }
+    // The trusted flag doesn't leak past the trip: an ordinary flood is still stopped.
+    await expect(as(db, OWNER, lowEvents(301), [homeId, itemId])).rejects.toThrow(/writes\/minute/)
+  })
+
+  it('keeps revoked codes revoked and makes codes only through the RPC', async () => {
+    const [code] = await as<{ code: string }>(db, OWNER, `select public.create_invite_code($1) as code`, [homeId])
+    await as(db, OWNER, `update public.household_invite_code set revoked_at = now() where code = $1`, [code!.code])
+    await expect(as(db, OWNER, `update public.household_invite_code set revoked_at = null where code = $1`, [code!.code])).rejects.toThrow(
+      /stays revoked/,
+    )
+    await expect(
+      as(db, OWNER, `insert into public.household_invite_code (code, household_id, created_by, expires_at) values ('ABCDEFGH', $1, $2, '9999-01-01')`, [
+        homeId,
+        OWNER,
+      ]),
+    ).rejects.toThrow(/permission denied/)
+  })
+
+  it('stops rows moving between items or households to dodge caps', async () => {
+    const [other] = await as<{ id: string }>(db, OWNER, `insert into public.item (household_id, name) values ($1, 'Eggs') returning id`, [homeId])
+    const [size] = await as<{ id: string }>(
+      db,
+      OWNER,
+      `insert into public.package_size (household_id, item_id, label, base_qty) values ($1, $2, '1 L', 1000) returning id`,
+      [homeId, itemId],
+    )
+    await expect(as(db, OWNER, `update public.package_size set item_id = $1 where id = $2`, [other!.id, size!.id])).rejects.toThrow(/permission denied/)
+    await expect(as(db, OWNER, `update public.item set household_id = gen_random_uuid() where id = $1`, [itemId])).rejects.toThrow()
+  })
+
+  it('caps un-archiving items too', async () => {
+    const [old] = await as<{ id: string }>(
+      db,
+      OWNER,
+      `insert into public.item (household_id, name, archived_at) values ($1, 'Old', now()) returning id`,
+      [homeId],
+    )
+    await db.query(`insert into public.item (household_id, name) select $1, 'Item ' || g from generate_series(1, 499) g`, [homeId])
+    await expect(as(db, OWNER, `update public.item set archived_at = null where id = $1`, [old!.id])).rejects.toThrow(/500 items/)
+  })
+})
+
 describe('limits never block clean-up', () => {
   it('deletes an account whose household holds lots of data', async () => {
     await db.query(`insert into public.inventory_event (household_id, item_id, type, member_id) select $1, $2, 'low', $3 from generate_series(1, 400)`, [
