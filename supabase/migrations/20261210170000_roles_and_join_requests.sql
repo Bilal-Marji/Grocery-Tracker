@@ -230,7 +230,12 @@ begin
   if v_household is null or not private.is_household_admin(v_household) then
     raise exception 'join request not found' using errcode = 'P0002';
   end if;
+  -- Same lock as approve: if they were let in meanwhile, say so instead of reporting a decline.
+  perform private.lock_household(v_household);
   delete from public.household_join_request where id = p_request_id;
+  if not found then
+    raise exception 'join request not found' using errcode = 'P0002';
+  end if;
 end;
 $$;
 

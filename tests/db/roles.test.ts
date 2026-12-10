@@ -130,6 +130,9 @@ describe('join requests', () => {
       `select count(*)::int as n from pg_publication_tables where tablename in ('household_join_request', 'household_member')`,
     )
     expect(rows[0]!.n).toBe(0)
+    // The publication itself exists here, so this isn't passing by accident.
+    const pub = await db.query<{ n: number }>(`select count(*)::int as n from pg_publication_tables where tablename = 'inventory_event'`)
+    expect(pub.rows[0]!.n).toBe(1)
   })
 
   it('rejects a request from someone already in the household', async () => {
