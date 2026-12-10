@@ -9,9 +9,9 @@ const OUTSIDER = '00000000-0000-4000-8000-000000000014'
 let db: Db
 let homeId: string
 
-async function join(uid: string, email: string, name: string) {
-  await as(db, OWNER, `insert into public.household_invite (household_id, email) values ($1, $2)`, [homeId, email])
-  await as(db, uid, `select public.accept_household_invite($1, $2)`, [homeId, name])
+async function join(uid: string, _email: string, name: string) {
+  const [row] = await as<{ code: string }>(db, OWNER, `select public.create_invite_code($1) as code`, [homeId])
+  await as(db, uid, `select public.join_with_code($1, $2)`, [row!.code, name])
 }
 
 async function roles() {
