@@ -42,6 +42,7 @@ export function MainTabs({
   members,
   data,
   onSignOut,
+  onMembershipChanged,
 }: {
   client: Client
   userId: string
@@ -49,6 +50,8 @@ export function MainTabs({
   members: MembersState
   data: HouseholdData
   onSignOut: () => void
+  /** Reload the signed-in user's membership after household or account changes. */
+  onMembershipChanged?: () => void
 }) {
   const [tab, setTab] = useState<TabKey>(tabFromHash)
   const [openItem, setOpenItem] = useState<Item | null>(null)
@@ -129,7 +132,7 @@ export function MainTabs({
           />
         )
       case 'household':
-        return <HouseholdScreen client={client} userId={userId} membership={membership} members={members} onSignOut={onSignOut} />
+        return <HouseholdScreen client={client} userId={userId} membership={membership} members={members} onSignOut={onSignOut} onMembershipChanged={onMembershipChanged} />
     }
   }
 
