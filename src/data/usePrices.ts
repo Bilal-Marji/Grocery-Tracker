@@ -43,6 +43,7 @@ export function usePrices(client: Client | null, householdId: string, eventCount
         rows
           .filter((r) => r.qty_base !== null && r.price_cents !== null)
           .map((r) => ({
+            eventId: r.id,
             itemId: r.item_id,
             qtyBase: r.qty_base as number,
             priceCents: r.price_cents as number,

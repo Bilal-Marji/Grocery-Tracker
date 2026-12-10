@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { House, ListChecks, Refrigerator, Users } from 'lucide-react'
 import type { Client } from './lib/supabase'
 import type { HouseholdData } from './data/useHouseholdData'
@@ -59,7 +59,11 @@ export function MainTabs({
   const [review, setReview] = useState(false)
   const [toast, setToast] = useState<{ id: number; message: string; undo?: () => void }>({ id: 0, message: '' })
   const ticks = useTripTicks(data.trip?.id ?? null)
-  const prices = usePrices(client, membership.householdId, data.events.length)
+  const allPrices = usePrices(client, membership.householdId, data.events.length)
+  const prices = useMemo(() => {
+    const voided = new Set(data.events.filter((e) => e.type === 'void' && e.voidsEventId).map((e) => e.voidsEventId))
+    return allPrices.filter((p) => !p.eventId || !voided.has(p.eventId))
+  }, [allPrices, data.events])
   const latest = useRef(data)
   latest.current = data
 
