@@ -1,4 +1,5 @@
-import { CircleAlert, CircleMinus, Plus, Refrigerator, ShoppingBag } from 'lucide-react'
+import { useState } from 'react'
+import { CircleAlert, CircleMinus, CircleX, Plus, Refrigerator, Search, ShoppingBag } from 'lucide-react'
 import type { HouseholdData } from '../data/useHouseholdData'
 import { packageQty, type Item } from '../data/model'
 import { LOCATION_LABEL, type Location } from '../domain/staples'
@@ -29,6 +30,12 @@ export function PantryScreen({
   const active = data.items.filter((i) => !i.archived)
   const outCount = active.filter((i) => data.forecasts.get(i.id)?.status === 'out').length
   const lowCount = active.filter((i) => data.forecasts.get(i.id)?.status === 'low').length
+  const [query, setQuery] = useState('')
+  const showSearch = active.length > 6
+  const q = showSearch ? query.trim().toLowerCase() : ''
+  const shown = q
+    ? active.filter((i) => i.name.toLowerCase().includes(q) || (i.brand ?? '').toLowerCase().includes(q))
+    : active
 
   const quick = async (item: Item, type: 'purchase' | 'empty' | 'low', message: string) => {
     const id = await data.logEvent(item.id, type, type === 'purchase' ? packageQty(item) : null)
@@ -53,6 +60,41 @@ export function PantryScreen({
     >
       <InlineError message={data.error} />
 
+      {showSearch && (
+        <div role="search" className="flex items-center gap-1.5 rounded-[10px] bg-fill px-2">
+          <Search size={18} strokeWidth={2.2} className="shrink-0 text-label-2" aria-hidden />
+          <input
+            type="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            aria-label="Search pantry"
+            placeholder="Search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setQuery('')
+            }}
+            className="min-w-0 flex-1 appearance-none bg-transparent py-2 text-body text-label outline-none placeholder:text-label-2 [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setQuery('')}
+              className="press -mr-1 flex size-9 shrink-0 items-center justify-center text-label-2"
+            >
+              <CircleX size={18} strokeWidth={2.2} />
+            </button>
+          )}
+        </div>
+      )}
+
+      {q && shown.length === 0 && (
+        <p className="px-4 py-6 text-center text-subhead text-label-2">No items match &ldquo;{query.trim()}&rdquo;</p>
+      )}
+
       {data.ready && active.length === 0 && (
         <div className="flex flex-col items-center gap-4 rounded-group bg-surface px-6 py-8 text-center">
           <IconTile icon={Refrigerator} color="orange" size={56} />
@@ -68,7 +110,7 @@ export function PantryScreen({
       )}
 
       {ORDER.map((loc) => {
-        const here = active.filter((i) => i.location === loc)
+        const here = shown.filter((i) => i.location === loc)
         if (here.length === 0) return null
         return (
           <InsetGroup key={loc} header={LOCATION_LABEL[loc]}>
