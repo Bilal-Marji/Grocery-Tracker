@@ -6,6 +6,11 @@
 --     admin approves. Anyone signed in can request, including people already in a household; they
 --     move over when approved. An owner with other members must hand over ownership first.
 --   * Members can only be removed through remove_member (no direct deletes), so the role rules hold.
+--   * Exactly one owner per household, enforced by an index. Every change to a household's members
+--     takes a per-household lock and re-reads roles under it, so concurrent changes can't leave a
+--     household with no owner or two.
+--   * Neither table is added to the realtime publication: Realtime doesn't apply row security to
+--     DELETE events, so every signed-in user would see who leaves which household.
 
 -- =====================================================================================
 -- Roles
@@ -13,6 +18,35 @@
 alter table public.household_member drop constraint household_member_role_check;
 alter table public.household_member
   add constraint household_member_role_check check (role in ('owner', 'admin', 'member'));
+create unique index household_member_one_owner on public.household_member (household_id) where role = 'owner';
+
+-- Serializes every membership change in one household.
+create function private.lock_household(p_household_id uuid)
+returns void
+language sql
+set search_path = ''
+as $$
+  select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('household'), pg_catalog.hashtext(p_household_id::text));
+$$;
+revoke all on function private.lock_household(uuid) from public, anon, authenticated;
+
+-- The caller's household and role, read after taking that household's lock.
+create function private.my_locked_membership(out household_id uuid, out role text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  select m.household_id into household_id from public.household_member m where m.user_id = auth.uid();
+  if household_id is null then
+    return;
+  end if;
+  perform private.lock_household(household_id);
+  select m.role into role from public.household_member m
+  where m.household_id = my_locked_membership.household_id and m.user_id = auth.uid();
+end;
+$$;
+revoke all on function private.my_locked_membership() from public, anon, authenticated;
 
 create function private.is_household_admin(p_household_id uuid)
 returns boolean
@@ -63,35 +97,25 @@ grant select on public.household_join_request to authenticated;
 create policy join_request_select on public.household_join_request for select to authenticated
   using (user_id = (select auth.uid()) or (select private.is_household_admin(household_id)));
 
-do $$
-begin
-  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    alter publication supabase_realtime add table public.household_join_request, public.household_member;
-  end if;
-end;
-$$;
 
 -- Codes no longer join directly.
 drop function if exists public.join_with_code(text, text);
 
 -- An owner can't walk away from a household that still has other people in it.
-create function private.assert_free_to_move(p_user_id uuid)
-returns void
-language plpgsql
+create function private.owns_shared_household(p_user_id uuid)
+returns boolean
+language sql
+stable
 security definer
 set search_path = ''
 as $$
-begin
-  if exists (
+  select exists (
     select 1 from public.household_member m
     where m.user_id = p_user_id and m.role = 'owner'
       and exists (select 1 from public.household_member o where o.household_id = m.household_id and o.user_id <> p_user_id)
-  ) then
-    raise exception 'hand over ownership of your household before joining another' using errcode = '42501';
-  end if;
-end;
+  );
 $$;
-revoke all on function private.assert_free_to_move(uuid) from public, anon, authenticated;
+revoke all on function private.owns_shared_household(uuid) from public, anon, authenticated;
 
 -- Files (or replaces) the caller's request to join the household behind a code.
 create function public.request_to_join(p_code text, p_display_name text)
@@ -121,7 +145,9 @@ begin
   if exists (select 1 from public.household_member m where m.household_id = v_household and m.user_id = v_uid) then
     raise exception 'you are already in this household' using errcode = '23505';
   end if;
-  perform private.assert_free_to_move(v_uid);
+  if private.owns_shared_household(v_uid) then
+    raise exception 'hand over ownership of your household before joining another' using errcode = '42501';
+  end if;
   if (select count(*) from public.household_join_request r
       where r.household_id = v_household and r.user_id <> v_uid) >= 20 then
     raise exception 'household limit reached: 20 waiting join requests' using errcode = 'P0001';
@@ -168,12 +194,20 @@ declare
   v_req public.household_join_request%rowtype;
 begin
   perform private.take(auth.uid(), 'review_request/hour', 60, interval '1 hour');
+  select * into v_req from public.household_join_request where id = p_request_id;
+  if not found then
+    raise exception 'join request not found' using errcode = 'P0002';
+  end if;
+  perform private.lock_household(v_req.household_id);
+  -- Re-read under the lock: the request may have been cancelled or answered meanwhile.
   select * into v_req from public.household_join_request where id = p_request_id for update;
   if not found or not private.is_household_admin(v_req.household_id) then
     raise exception 'join request not found' using errcode = 'P0002';
   end if;
-  -- Still true now? (They may have become an owner since asking.)
-  perform private.assert_free_to_move(v_req.user_id);
+  -- Still free to move? (They may have become an owner since asking.)
+  if private.owns_shared_household(v_req.user_id) then
+    raise exception 'they now own a household with other people in it and must hand it over first' using errcode = '42501';
+  end if;
 
   delete from public.household_join_request where id = v_req.id;
   perform private.leave_household_for(v_req.user_id);
@@ -215,13 +249,21 @@ as $$
 declare
   r record;
   v_next uuid;
+  v_role text;
 begin
   perform private.trusted(true);
   for r in
-    select household_id, role from public.household_member where user_id = p_user_id
+    select household_id from public.household_member where user_id = p_user_id
   loop
+    perform private.lock_household(r.household_id);
+    -- The role as it is now, under the lock (it may have changed since the loop started).
+    v_role := null;
     delete from public.household_member
-    where household_id = r.household_id and user_id = p_user_id;
+    where household_id = r.household_id and user_id = p_user_id
+    returning role into v_role;
+    if v_role is null then
+      continue;
+    end if;
 
     select m.user_id into v_next
     from public.household_member m
@@ -231,7 +273,7 @@ begin
 
     if v_next is null then
       delete from public.household where id = r.household_id;
-    elsif r.role = 'owner'
+    elsif v_role = 'owner'
       and not exists (
         select 1 from public.household_member
         where household_id = r.household_id and role = 'owner'
@@ -252,14 +294,12 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_me     public.household_member%rowtype;
+  v_me     record;
   v_target text;
 begin
   perform private.take(auth.uid(), 'manage_members/hour', 60, interval '1 hour');
-  select * into v_me from public.household_member
-  where user_id = auth.uid() and role in ('owner', 'admin')
-  limit 1;
-  if not found then
+  select * into v_me from private.my_locked_membership();
+  if v_me.role is null or v_me.role not in ('owner', 'admin') then
     raise exception 'only the owner or an admin can remove members' using errcode = '42501';
   end if;
   if p_user_id = auth.uid() then
@@ -292,9 +332,7 @@ begin
   if p_role not in ('admin', 'member') then
     raise exception 'role must be admin or member' using errcode = '22023';
   end if;
-  select household_id into v_household from public.household_member
-  where user_id = auth.uid() and role = 'owner'
-  limit 1;
+  select m.household_id into v_household from private.my_locked_membership() m where m.role = 'owner';
   if v_household is null then
     raise exception 'only the owner can change roles' using errcode = '42501';
   end if;
@@ -320,10 +358,7 @@ declare
   v_household uuid;
 begin
   perform private.take(auth.uid(), 'manage_members/hour', 60, interval '1 hour');
-  select household_id into v_household
-  from public.household_member
-  where user_id = auth.uid() and role = 'owner'
-  limit 1;
+  select m.household_id into v_household from private.my_locked_membership() m where m.role = 'owner';
   if v_household is null then
     raise exception 'only the owner can transfer ownership' using errcode = '42501';
   end if;

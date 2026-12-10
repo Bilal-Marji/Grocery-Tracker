@@ -18,7 +18,8 @@ export function useMyJoinRequest(client: Client, onResolved?: () => void) {
     try {
       setRequest(await fetchMyJoinRequest(client))
     } catch {
-      // Offline or a hiccup: keep what we had and try again on the next tick.
+      // Offline or a hiccup: keep what we had (or, on the first load, show the form) and try again later.
+      setRequest((prev) => (prev === undefined ? null : prev))
     }
   }, [client])
 

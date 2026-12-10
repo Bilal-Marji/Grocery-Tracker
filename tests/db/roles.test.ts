@@ -102,13 +102,34 @@ describe('join requests', () => {
     await expect(request(OTHER_OWNER)).rejects.toThrow(/hand over ownership/)
   })
 
-  it('re-checks that at approval time', async () => {
+  it('re-checks that at approval time, and tells the approver why', async () => {
     // Asked while the only one there, then someone joined their household.
     await as(db, OTHER_MEMBER, `select public.leave_household()`)
     const id = await request(OTHER_OWNER)
     const [oc] = await as<{ code: string }>(db, OTHER_OWNER, `select public.create_invite_code($1) as code`, [otherId])
     await requestAndApprove(db, OTHER_OWNER, OTHER_MEMBER, oc!.code, 'Robin')
-    await expect(as(db, OWNER, `select public.approve_join_request($1)`, [id])).rejects.toThrow(/hand over ownership/)
+    await expect(as(db, OWNER, `select public.approve_join_request($1)`, [id])).rejects.toThrow(/they now own a household/)
+  })
+
+  it('never has two owners in a household', async () => {
+    await expect(db.query(`update public.household_member set role = 'owner' where user_id = $1`, [ADMIN])).rejects.toThrow(
+      /household_member_one_owner/,
+    )
+  })
+
+  it('keeps one owner through a hand-over and when the new owner leaves', async () => {
+    await as(db, OWNER, `select public.transfer_ownership($1)`, [MEMBER])
+    expect(await roles()).toEqual({ [OWNER]: 'admin', [ADMIN]: 'admin', [MEMBER]: 'owner' })
+    await as(db, MEMBER, `select public.leave_household()`)
+    const owners = Object.values(await roles()).filter((r) => r === 'owner')
+    expect(owners).toHaveLength(1)
+  })
+
+  it('does not show join requests through realtime', async () => {
+    const { rows } = await db.query<{ n: number }>(
+      `select count(*)::int as n from pg_publication_tables where tablename in ('household_join_request', 'household_member')`,
+    )
+    expect(rows[0]!.n).toBe(0)
   })
 
   it('rejects a request from someone already in the household', async () => {

@@ -38,6 +38,8 @@ export function HouseholdScreen({
   // A request to join another household: when it's approved, this person moves, so reload.
   const myRequest = useMyJoinRequest(client, onMembershipChanged)
   const [answering, setAnswering] = useState<string | null>(null)
+  // The server won't let an owner with other people in the household move elsewhere.
+  const ownsShared = membership.role === 'owner' && (members.members?.length ?? 1) > 1
 
   async function answer(id: string, approve: boolean) {
     setAnswering(id)
@@ -162,10 +164,13 @@ export function HouseholdScreen({
 
       {myRequest.request && <WaitingCard request={myRequest.request} onCancel={myRequest.cancel} />}
 
-      <InsetGroup header="Account">
+      <InsetGroup
+        header="Account"
+        footer={ownsShared ? 'To join another household, make someone else the owner of this one first.' : undefined}
+      >
         <Cell title="Your Name" detail={membership.displayName} chevron onClick={() => setSheet({ kind: 'name' })} />
         <Cell title="Change Password" chevron onClick={() => setSheet({ kind: 'password' })} />
-        {!myRequest.request && (
+        {!myRequest.request && !ownsShared && (
           <Cell
             title="Join Another Household"
             chevron

@@ -15,6 +15,7 @@ export function friendlyError(error: unknown): string {
   if (/signups not allowed|signup is disabled/i.test(message)) return "New accounts aren't open yet. Try again soon."
   if (/password should contain|weak password/i.test(message)) return 'Use a password with both letters and numbers, at least 10 characters.'
   if (/token has expired|otp.*(expired|invalid)|invalid.*otp/i.test(message)) return 'That code is wrong or has expired. Send another one.'
+  if (/they now own a household/i.test(message)) return 'They now own a household with other people in it, so they need to hand it over before they can join.'
   if (/hand over ownership/i.test(message)) return 'You own a household with other people in it. Make someone else the owner first.'
   if (/already in this household/i.test(message)) return "You're already in this household."
   if (/join request not found/i.test(message)) return 'That request is gone. Someone may have answered it already.'
