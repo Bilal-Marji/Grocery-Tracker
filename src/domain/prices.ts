@@ -2,6 +2,8 @@ import type { BaseUnit } from './staples'
 
 /** One priced purchase from the household's own history. */
 export interface PricedPurchase {
+  /** The inventory_event id, so undone (voided) purchases can be dropped. */
+  eventId?: string
   itemId: string
   qtyBase: number
   priceCents: number
