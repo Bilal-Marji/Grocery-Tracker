@@ -7,6 +7,7 @@ import { checkThese, forecastAll, type Forecast } from '../domain/forecast'
 import { deriveList, type ListEntry, type OverrideAction } from '../domain/list'
 import type { BaseUnit, Importance, Location, TrackingMode } from '../domain/staples'
 import type { Membership } from '../household/api'
+import * as outbox from './outbox'
 import { forecastItems, stockItems, toEvent, toItem, type EventRow, type Item, type ItemRow, type Override, type Store, type Trip } from './model'
 
 export interface NewItem {
@@ -67,6 +68,8 @@ export interface HouseholdData {
   addStore: (name: string) => Promise<Store | null>
   refresh: () => Promise<void>
   clearError: () => void
+  /** Event logs saved on this phone but not yet on the server (offline). */
+  pendingCount: number
 }
 
 export interface LogOptions {
@@ -93,6 +96,7 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const loadSeq = useRef(0)
+  const [pendingCount, setPendingCount] = useState(() => outbox.list(outbox.defaultStorage(), householdId).length)
 
   const plannedFor = useCallback(
     () => nextShoppingDate(localDateIn(membership.timezone), membership.shoppingDow),
@@ -144,16 +148,37 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
           qtyPackages: o.qty_packages === null ? null : Number(o.qty_packages),
         })),
       )
-      setEvents(allEvents.map(toEvent))
+      // Keep logs still waiting in the outbox visible until the server has them.
+      const fetched = allEvents.map(toEvent)
+      const have = new Set(fetched.map((e) => e.id))
+      const pending = outbox.list(outbox.defaultStorage(), householdId).filter((p) => !have.has(p.row.id))
+      setEvents([
+        ...fetched,
+        ...pending.map((p): InventoryEvent => ({
+          id: p.row.id,
+          itemId: p.row.item_id,
+          type: p.row.type as EventType,
+          qtyBase: p.row.qty_base ?? null,
+          occurredAt: p.row.occurred_at,
+          recordedAt: p.queuedAt,
+          memberId: userId,
+          voidsEventId: p.row.voids_event_id ?? null,
+          durationDays: p.row.duration_days ?? null,
+        })),
+      ])
       setError(null)
       setReady(true)
+      setPendingCount(pending.length)
+      if (pending.length > 0) {
+        void outbox.flush(client, outbox.defaultStorage(), householdId).then(() => setPendingCount(outbox.list(outbox.defaultStorage(), householdId).length))
+      }
     } catch (e) {
       if (seq === loadSeq.current) {
         setError(friendlyError(e))
         setReady(true)
       }
     }
-  }, [client, householdId, plannedFor])
+  }, [client, householdId, plannedFor, userId])
 
   // Initial load + live updates from the other phones (debounced refetch keeps it simple and exact).
   useEffect(() => {
@@ -168,13 +193,22 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `household_id=eq.${householdId}` }, schedule)
     }
     channel.subscribe()
+    // Push queued logs, then refetch so the server copy takes over.
+    const flushThenLoad = () => {
+      void outbox.flush(client, outbox.defaultStorage(), householdId).then(() => {
+        setPendingCount(outbox.list(outbox.defaultStorage(), householdId).length)
+        schedule()
+      })
+    }
     const onVisible = () => {
-      if (document.visibilityState === 'visible') schedule()
+      if (document.visibilityState === 'visible') flushThenLoad()
     }
     document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', flushThenLoad)
     return () => {
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', flushThenLoad)
       void client.removeChannel(channel)
     }
   }, [client, householdId, load])
@@ -193,53 +227,60 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
     [load],
   )
 
+  // Queue first, show it, then try to send; offline rows stay queued (and visible) until a flush lands them.
+  const sendQueued = useCallback(
+    async (id: string): Promise<boolean> => {
+      const res = await outbox.flush(client, outbox.defaultStorage(), householdId)
+      setPendingCount(outbox.list(outbox.defaultStorage(), householdId).length)
+      if (res.dropped.length > 0) {
+        const dropped = new Set(res.dropped.map((d) => d.row.id))
+        setEvents((prev) => prev.filter((e) => !dropped.has(e.id)))
+        setError(friendlyError(res.dropped[0]?.error))
+      }
+      return !res.dropped.some((d) => d.row.id === id)
+    },
+    [client, householdId],
+  )
+
   const logEvent = useCallback(
     async (itemId: string, type: EventType, qtyBase: number | null = null, options: LogOptions = {}) => {
       const now = new Date().toISOString()
       const at = options.occurredAt ?? now
       const event: InventoryEvent = { id: crypto.randomUUID(), itemId, type, qtyBase, occurredAt: at, recordedAt: now, memberId: userId, voidsEventId: null, durationDays: options.durationDays ?? null }
+      outbox.enqueue(outbox.defaultStorage(), householdId, {
+        id: event.id,
+        household_id: householdId,
+        item_id: itemId,
+        type,
+        qty_base: qtyBase,
+        duration_days: options.durationDays ?? null,
+        occurred_at: at,
+        source: options.source ?? 'quick',
+      }, now)
       setEvents((prev) => [...prev, event])
-      let ok = true
-      await run(async () => {
-        const { error } = await client.from('inventory_event').insert({
-          id: event.id,
-          household_id: householdId,
-          item_id: itemId,
-          type,
-          qty_base: qtyBase,
-          duration_days: options.durationDays ?? null,
-          occurred_at: at,
-          source: options.source ?? 'quick',
-        })
-        if (error) {
-          ok = false
-          throw error
-        }
-      })
+      const ok = await sendQueued(event.id)
       return ok ? event.id : null
     },
-    [client, householdId, userId, run],
+    [householdId, userId, sendQueued],
   )
 
   const undoEvent = useCallback(
     async (target: InventoryEvent) => {
       const now = new Date().toISOString()
       const id = crypto.randomUUID()
+      outbox.enqueue(outbox.defaultStorage(), householdId, {
+        id,
+        household_id: householdId,
+        item_id: target.itemId,
+        type: 'void',
+        voids_event_id: target.id,
+        occurred_at: now,
+        source: 'correction',
+      }, now)
       setEvents((prev) => [...prev, { id, itemId: target.itemId, type: 'void', qtyBase: null, occurredAt: now, recordedAt: now, memberId: userId, voidsEventId: target.id }])
-      await run(async () => {
-        const { error } = await client.from('inventory_event').insert({
-          id,
-          household_id: householdId,
-          item_id: target.itemId,
-          type: 'void',
-          voids_event_id: target.id,
-          occurred_at: now,
-          source: 'correction',
-        })
-        if (error) throw error
-      })
+      await sendQueued(id)
     },
-    [client, householdId, userId, run],
+    [householdId, userId, sendQueued],
   )
 
   const addItems = useCallback(
@@ -466,5 +507,6 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
     addStore,
     refresh: load,
     clearError: () => setError(null),
+    pendingCount,
   }
 }

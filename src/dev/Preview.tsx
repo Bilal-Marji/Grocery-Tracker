@@ -201,6 +201,7 @@ function useFakeData(empty: boolean): HouseholdData {
     },
     refresh: async () => undefined,
     clearError: () => undefined,
+    pendingCount: 0,
   }
 }
 

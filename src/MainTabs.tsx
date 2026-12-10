@@ -30,6 +30,42 @@ const TABS: Tab<TabKey>[] = [
 
 const TAB_KEYS = TABS.map((t) => t.key)
 
+/** Tiny "waiting to sync" note, shown only while offline with queued logs. */
+function SyncStatus({ pending }: { pending: number }) {
+  const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
+  useEffect(() => {
+    const on = () => setOnline(true)
+    const off = () => setOnline(false)
+    window.addEventListener('online', on)
+    window.addEventListener('offline', off)
+    return () => {
+      window.removeEventListener('online', on)
+      window.removeEventListener('offline', off)
+    }
+  }, [])
+  if (online || pending <= 0) return null
+  return (
+    <div
+      role="status"
+      style={{
+        position: 'fixed',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        top: 'calc(env(safe-area-inset-top, 0px) + 6px)',
+        zIndex: 50,
+        padding: '3px 10px',
+        borderRadius: 999,
+        fontSize: 12,
+        background: 'var(--ios-surface)',
+        boxShadow: 'var(--ios-shadow)',
+        pointerEvents: 'none',
+      }}
+    >
+      {pending === 1 ? '1 change waiting to sync' : `${pending} changes waiting to sync`}
+    </div>
+  )
+}
+
 function tabFromHash(): TabKey {
   const hash = window.location.hash.slice(1)
   return TABS.some((t) => t.key === hash) ? (hash as TabKey) : 'today'
@@ -149,6 +185,7 @@ export function MainTabs({
       />
 
       <TabBar tabs={tabs} current={tab} onChange={select} />
+      <SyncStatus pending={data.pendingCount} />
 
       <ItemSheet
         item={openItem}
