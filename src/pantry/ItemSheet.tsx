@@ -59,7 +59,7 @@ export function ItemSheet({
   prices?: PricedPurchase[]
   onClose: () => void
   onEdit: (item: Item) => void
-  onLogged: (message: string, eventId: string | null) => void
+  onLogged: (message: string, eventId: string | null | (string | null)[]) => void
 }) {
   const [count, setCount] = useState(1)
   const [lastedDays, setLastedDays] = useState(3)

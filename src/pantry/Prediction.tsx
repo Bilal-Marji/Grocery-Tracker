@@ -52,7 +52,7 @@ export function CheckRow({
   forecast: Forecast | undefined
   data: HouseholdData
   onOpen: () => void
-  onLogged: (message: string, eventId: string | null) => void
+  onLogged: (message: string, eventId: string | null | (string | null)[]) => void
 }) {
   const pack = packageQty(item)
   const plenty = async () => {
@@ -61,8 +61,8 @@ export function CheckRow({
   }
   const little = async () => {
     const qty = item.baseUnit === 'count' ? Math.max(1, Math.round(pack * 0.25)) : Math.round(pack * 0.25)
-    await data.logEvent(item.id, 'count', qty, { source: 'review' })
-    onLogged(`${item.name} is running low`, await data.logEvent(item.id, 'low', null, { source: 'review' }))
+    const counted = await data.logEvent(item.id, 'count', qty, { source: 'review' })
+    onLogged(`${item.name} is running low`, [counted, await data.logEvent(item.id, 'low', null, { source: 'review' })])
   }
   const none = async () => onLogged(`${item.name} is all gone`, await data.logEvent(item.id, 'empty', null, { source: 'review' }))
 

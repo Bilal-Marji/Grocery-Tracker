@@ -93,7 +93,7 @@ export function Sheet({
   const visible = shown && open
   const translate = visible ? `${dragY}px` : '100%'
   return createPortal(
-    <div className={`fixed inset-0 z-50 ${visible ? '' : 'pointer-events-none'}`} role="dialog" aria-modal="true" aria-label={title}>
+    <div data-no-pager className={`fixed inset-0 z-50 ${visible ? '' : 'pointer-events-none'}`} role="dialog" aria-modal="true" aria-label={title}>
       <button
         type="button"
         aria-label="Close"

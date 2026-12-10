@@ -51,7 +51,7 @@ export function TodayScreen({
   onOpenPantry: () => void
   onStartTrip: () => void
   onOpenItem: (item: Item) => void
-  onLogged: (message: string, eventId: string | null) => void
+  onLogged: (message: string, eventId: string | null | (string | null)[]) => void
 }) {
   const today = localDateIn(membership.timezone)
   const trip = nextShoppingDate(today, membership.shoppingDow)

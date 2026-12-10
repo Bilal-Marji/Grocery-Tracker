@@ -124,11 +124,15 @@ export function MainTabs({
   }
 
   const showToast = (message: string, undo?: () => void) => setToast((t) => ({ id: t.id + 1, message, undo }))
-  const onLogged = (message: string, eventId: string | null) => {
-    if (!eventId) return
+  // One action can log several events (e.g. a count plus a low flag): Undo takes them all back.
+  const onLogged = (message: string, eventId: string | null | (string | null)[]) => {
+    const ids = (Array.isArray(eventId) ? eventId : [eventId]).filter((id): id is string => id !== null)
+    if (!ids.length) return
     showToast(message, () => {
-      const event = latest.current.events.find((e) => e.id === eventId)
-      if (event) void latest.current.undoEvent(event)
+      for (const id of ids) {
+        const event = latest.current.events.find((e) => e.id === id)
+        if (event) void latest.current.undoEvent(event)
+      }
     })
   }
 

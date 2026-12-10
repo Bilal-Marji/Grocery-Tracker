@@ -25,7 +25,7 @@ export function PantryScreen({
   onOpenItem: (item: Item) => void
   onAddItem: () => void
   onSetUpStaples: () => void
-  onLogged: (message: string, eventId: string | null) => void
+  onLogged: (message: string, eventId: string | null | (string | null)[]) => void
 }) {
   const active = data.items.filter((i) => !i.archived)
   const outCount = active.filter((i) => data.forecasts.get(i.id)?.status === 'out').length

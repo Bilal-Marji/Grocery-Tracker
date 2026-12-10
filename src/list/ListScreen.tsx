@@ -33,7 +33,7 @@ export function ListScreen({
   onReview: () => void
   onNewItem: () => void
   onOpenItem: (item: Item) => void
-  onLogged: (message: string, eventId: string | null) => void
+  onLogged: (message: string, eventId: string | null | (string | null)[]) => void
 }) {
   const [editing, setEditing] = useState<ListEntry | null>(null)
   const [adding, setAdding] = useState(false)
