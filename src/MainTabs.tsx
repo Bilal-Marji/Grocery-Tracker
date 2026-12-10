@@ -12,6 +12,7 @@ import { ReviewTripSheet, StartTripSheet } from './list/TripSheets'
 import { useTripTicks } from './list/useTripTicks'
 import { ItemFormSheet } from './pantry/ItemFormSheet'
 import { ItemSheet } from './pantry/ItemSheet'
+import { usePrices } from './data/usePrices'
 import { PantryScreen } from './pantry/PantryScreen'
 import { StaplesSheet } from './pantry/StaplesSheet'
 import { Toast } from './ui/ios/Controls'
@@ -58,6 +59,7 @@ export function MainTabs({
   const [review, setReview] = useState(false)
   const [toast, setToast] = useState<{ id: number; message: string; undo?: () => void }>({ id: 0, message: '' })
   const ticks = useTripTicks(data.trip?.id ?? null)
+  const prices = usePrices(client, membership.householdId, data.events.length)
   const latest = useRef(data)
   latest.current = data
 
@@ -154,6 +156,7 @@ export function MainTabs({
         members={members.members ?? []}
         userId={userId}
         peopleCount={membership.peopleCount}
+        prices={prices}
         onClose={() => setOpenItem(null)}
         onEdit={(item) => {
           setOpenItem(null)
