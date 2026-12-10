@@ -97,7 +97,8 @@ let flushing: Promise<FlushResult> | null = null
 
 /** Sends every queued row in order. Stops at the first network failure, dropping only permanent failures. */
 export function flush(client: UpsertClient, storage: OutboxStorage | null, householdId: string): Promise<FlushResult> {
-  if (flushing) return flushing
+  // One flush at a time; a caller arriving mid-flush (e.g. a fresh log) runs another pass afterwards.
+  if (flushing) return flushing.then(() => flush(client, storage, householdId))
   flushing = (async () => {
     const result: FlushResult = { sent: 0, dropped: [], offline: false }
     for (const entry of list(storage, householdId)) {
