@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Item, Store } from '../data/model'
 import type { NewItem } from '../data/useHouseholdData'
+import type { PackageDraft } from '../data/packages'
 import { LOCATION_LABEL, type BaseUnit, type Importance, type Location, type TrackingMode } from '../domain/staples'
 import { Button } from '../ui/ios/Button'
 import { Segmented } from '../ui/ios/Controls'
@@ -26,6 +27,8 @@ interface Draft {
   priorDays: number
   packageLabel: string
   packageQty: string
+  /** Other sizes besides the default (the default is packageLabel/packageQty). */
+  extras: { id?: string; label: string; qty: string }[]
   initial: NewItem['initial']
 }
 
@@ -43,6 +46,7 @@ function draftFrom(item: Item | null): Draft {
     priorDays: item?.priorDaysPerPackage ?? 0,
     packageLabel: item?.pkg?.label ?? '',
     packageQty: String(item?.pkg?.qty ?? 1),
+    extras: (item?.pkgs ?? []).filter((p) => p.id !== item?.pkg?.id).map((p) => ({ id: p.id, label: p.label, qty: String(p.qty) })),
     initial: 'have',
   }
 }
@@ -56,7 +60,10 @@ export function ItemFormSheet({
   onSave,
   onAddStore,
   peopleCount,
+  onSavePackages,
 }: {
+  /** Persists all sizes for an existing item (see savePackages). Without it, extra sizes are hidden. */
+  onSavePackages?: (desired: PackageDraft[]) => Promise<unknown>
   open: boolean
   item: Item | null
   stores: Store[]
@@ -101,6 +108,11 @@ export function ItemFormSheet({
       packageQty: qty,
       initial: d.initial,
     })
+    if (item && onSavePackages) {
+      const main = { id: item.pkg?.id, label: d.packageLabel || 'Pack', qty, isDefault: true }
+      const extras = d.extras.filter((x) => Number(x.qty) > 0).map((x) => ({ id: x.id, label: x.label, qty: Number(x.qty), isDefault: false }))
+      await onSavePackages([main, ...extras])
+    }
     setBusy(false)
     onClose()
   }
@@ -164,6 +176,34 @@ export function ItemFormSheet({
           value={d.packageQty}
           onChange={(e) => set('packageQty', e.target.value.replace(/[^\d.]/g, ''))}
         />
+        {item && onSavePackages && (
+          <>
+            {d.extras.map((x, i) => (
+              <div key={x.id ?? `new-${i}`}>
+                <TextFieldCell label="Other Size" placeholder="e.g. 1 L carton" value={x.label} maxLength={40} onChange={(e) => set('extras', d.extras.map((y, j) => (j === i ? { ...y, label: e.target.value } : y)))} />
+                <TextFieldCell label="Amount" inputMode="decimal" value={x.qty} onChange={(e) => set('extras', d.extras.map((y, j) => (j === i ? { ...y, qty: e.target.value.replace(/[^\d.]/g, '') } : y)))} />
+                <div className="flex justify-end gap-2 px-4 py-1">
+                  <Button
+                    variant="plain"
+                    onClick={() =>
+                      setD((prev) => ({ ...prev, packageLabel: x.label, packageQty: x.qty, extras: prev.extras.map((y, j) => (j === i ? { ...y, label: prev.packageLabel, qty: prev.packageQty } : y)) }))
+                    }
+                  >
+                    Make Default
+                  </Button>
+                  <Button variant="plain" onClick={() => set('extras', d.extras.filter((_, j) => j !== i))}>
+                    Remove
+                  </Button>
+                </div>
+              </div>
+            ))}
+            <div className="px-4 py-1">
+              <Button variant="plain" onClick={() => set('extras', [...d.extras, { label: '', qty: '1' }])}>
+                Add Another Size
+              </Button>
+            </div>
+          </>
+        )}
         <PickerCell
           label="Measured In"
           value={d.baseUnit}
