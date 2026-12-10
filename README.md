@@ -1,16 +1,20 @@
 # Grocery Tracker
 
-Private household app that keeps an estimated grocery inventory, learns how fast each item is used,
+Household app that keeps an estimated grocery inventory, learns how fast each item is used,
 and keeps a living shopping list for the weekly trip. Installed on iPhone from Safari
 (Add to Home Screen); no App Store.
 
 **Stack:** React + Vite + TypeScript + Tailwind (installable PWA) · Supabase (Postgres, Row Level
-Security, email + password auth, Realtime) · Cloudflare Workers static-assets hosting. All free tiers.
+Security, email + password auth with emailed 6-digit codes, Realtime) · Cloudflare Workers static-assets hosting. All free tiers.
 
 ## Status
 
 **Phase 0 (foundation):** sign-in, household creation, invites, full database schema with RLS,
 PWA shell, CI. Inventory, quick logging and the automatic list come in Phase 1 and 2.
+
+**Accounts:** open sign-up. Anyone can create an account with email + password; a 6-digit code
+emailed to them confirms the address, and **Forgot password** emails a code to reset it. People join
+a household by invite link or 8-letter code (see [On each iPhone](#4-on-each-iphone)).
 
 ## Commands
 
@@ -22,6 +26,7 @@ PWA shell, CI. Inventory, quick logging and the automatic list come in Phase 1 a
 | `npm run build` | Production build into `dist/` |
 | `npm run icons` | Regenerate app icons from `public/favicon.svg` |
 | `npm run db:push` | Apply `supabase/migrations` to the linked Supabase project |
+| `npx supabase config push` | Apply `supabase/config.toml` (auth settings, email templates) to the linked project |
 | `npm run db:types` | Regenerate `src/lib/database.types.ts` from the linked project |
 | `npm run deploy` | Test, build, secret-scan and upload to Cloudflare |
 
@@ -32,7 +37,7 @@ src/domain/       pure logic, no I/O (schedule math now; stock + forecasting nex
 src/household/    household data access and screens
 src/auth/         session + sign-in
 src/ui/           shared iOS-style components
-supabase/         config.toml and SQL migrations (schema, RLS, RPCs)
+supabase/         config.toml, SQL migrations (schema, RLS, RPCs) and email templates (templates/)
 tests/db/         RLS and constraint tests against the real migrations
 .github/workflows CI (typecheck, tests, build) and the Supabase keep-alive ping
 ```
@@ -52,12 +57,17 @@ and the anonymous role can only call `keepalive()`.
 
 1. Create an account at https://supabase.com and a **New project** (Free plan). Save the database
    password in your password manager.
-2. **Authentication > Sign In / Providers:** turn **off** "Allow new users to sign up".
-   (`supabase/config.toml` also sets this, plus a 10+ character password with letters and digits.)
-3. In a terminal in this folder: `npx supabase login`, then
+2. In a terminal in this folder: `npx supabase login`, then
    `npx supabase link --project-ref <project-ref>` (the ref is in the project URL).
-4. `npm run db:push` to create the tables and policies.
-5. **Authentication > Users > Add user > Create new user** for each person (tick auto-confirm).
+3. `npx supabase db push` (or `npm run db:push`) to create the tables and policies.
+4. `npx supabase config push` to apply the auth settings in `supabase/config.toml`: sign-up on,
+   email confirmation by 6-digit code, a 10+ character password with letters and digits, and the
+   email templates in `supabase/templates` (confirm signup, reset password).
+5. **Custom SMTP (required for sign-up and password reset):** Supabase's built-in mailer only sends
+   to members of your Supabase team, so anyone else would never get their code. Set your own sender
+   under **Authentication > Emails > SMTP Settings**. For Gmail: host `smtp.gmail.com`, port `465`,
+   username = your Gmail address, password = a Google **app password** (Google Account > Security >
+   2-Step Verification > App passwords), not your normal password.
 6. **Project Settings > API Keys:** copy the Project URL and the **publishable** key into
    `.env.local` (see `.env.example`). Never use the secret / service_role key in the app.
 
@@ -73,6 +83,15 @@ account subdomain is set in the dashboard under **Workers & Pages > Your subdoma
 
 (`npx.cmd` / `npm.cmd` because this PC's PowerShell blocks `.ps1` scripts.)
 
+### Going live with a release
+
+Run these in order whenever a release changes the database or auth settings:
+
+1. `npx supabase db push` to apply new migrations in `supabase/migrations`.
+2. `npx supabase config push` to apply auth settings and email templates from
+   `supabase/config.toml` and `supabase/templates`.
+3. `npm run deploy` to test, build and upload the app.
+
 ### 3. Keep-alive secrets (optional safety net)
 
 ```
@@ -83,5 +102,10 @@ gh secret set SUPABASE_PUBLISHABLE_KEY
 ### 4. On each iPhone
 
 Open the `*.workers.dev` address in **Safari** > Share > **Add to Home Screen** > open it from the
-home screen > sign in (let Keychain save the password). The owner creates the household, then
-invites the other person's email under "Invite someone"; they see the invitation after signing in.
+home screen > **Create account** with email + password, then type the 6-digit code from the
+confirmation email (let Keychain save the password). Forgot it later? **Forgot password** emails a
+code to set a new one.
+
+The first person creates the household. To add someone, any member opens the **Household** tab >
+**Invite Someone** > **Share** and sends the invite link or the 8-letter code (valid for 7 days).
+The other person opens the link, or enters the code, after creating their account and joins.
