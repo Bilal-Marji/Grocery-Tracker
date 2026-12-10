@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
 import type { HouseholdData, Purchase } from '../data/useHouseholdData'
 import { packageQty, type Item } from '../data/model'
+import { purchasedQty } from '../data/packages'
 import { formatPackages, parsePrice } from '../domain/format'
 import { playSound } from '../lib/sound'
 import { Button } from '../ui/ios/Button'
@@ -60,6 +61,8 @@ interface Line {
   itemId: string
   packs: number
   price: string
+  /** Which package size was bought (undefined = the default). */
+  pkgId?: string
 }
 
 /** Quick review at the end of a trip: amounts (pre-filled from the list) and optional prices. */
@@ -104,7 +107,7 @@ export function ReviewTripSheet({
       if (!item || line.packs <= 0) continue
       const price = parsePrice(line.price)
       if (price === undefined) return setError(`Check the price for ${item.name}: use something like 5.49.`)
-      purchases.push({ itemId: item.id, qtyBase: line.packs * packageQty(item), priceCents: price })
+      purchases.push({ itemId: item.id, qtyBase: item.pkgs.length > 1 ? purchasedQty(line.packs, item.pkgs, line.pkgId) : line.packs * packageQty(item), priceCents: price })
     }
     setBusy(true)
     const ok = await data.finishTrip(purchases)
@@ -135,7 +138,15 @@ export function ReviewTripSheet({
         if (!item) return null
         return (
           <InsetGroup key={line.itemId} header={item.name}>
-            <StepperCell label={item.pkg?.label ?? 'Amount'} value={line.packs} min={0} max={50} onChange={(n) => update(line.itemId, { packs: n })} format={(n) => (n === 0 ? 'Skip' : formatPackages(n, null))} />
+            {item.pkgs.length > 1 && (
+              <PickerCell
+                label="Size"
+                value={line.pkgId ?? item.pkgs.find((p) => p.isDefault)?.id ?? item.pkgs[0]?.id ?? ''}
+                options={item.pkgs.map((p) => ({ value: p.id, label: p.label }))}
+                onChange={(pkgId) => update(line.itemId, { pkgId })}
+              />
+            )}
+            <StepperCell label={item.pkgs.find((p) => p.id === line.pkgId)?.label ?? item.pkg?.label ?? 'Amount'} value={line.packs} min={0} max={50} onChange={(n) => update(line.itemId, { packs: n })} format={(n) => (n === 0 ? 'Skip' : formatPackages(n, null))} />
             <PriceCell item={item} value={line.price} onChange={(price) => update(line.itemId, { price })} />
           </InsetGroup>
         )
