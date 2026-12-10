@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { addUser, as, createDb, type Db } from './harness'
+import { addUser, as, createDb, requestAndApprove, type Db } from './harness'
 
 const OWNER = '00000000-0000-4000-8000-000000000011'
 const PARTNER = '00000000-0000-4000-8000-000000000012'
@@ -43,22 +43,19 @@ describe('invite codes', () => {
     await expect(as(db, null, `select * from public.invite_preview($1)`, [code])).rejects.toThrow(/permission denied/)
   })
 
-  it('does not let anon read the code table or join', async () => {
+  it('does not let anon read the code table or ask to join', async () => {
     await expect(as(db, null, `select * from public.household_invite_code`)).rejects.toThrow(/permission denied/)
-    await expect(as(db, null, `select public.join_with_code($1, 'X')`, [code])).rejects.toThrow(/permission denied/)
+    await expect(as(db, null, `select public.request_to_join($1, 'X')`, [code])).rejects.toThrow(/permission denied/)
   })
 
-  it('joins a household with a valid code', async () => {
-    const [row] = await as<{ id: string }>(db, PARTNER, `select public.join_with_code($1, 'Sam') as id`, [code])
-    expect(row!.id).toBe(homeId)
+  it('no longer joins straight from a code', async () => {
+    await expect(as(db, PARTNER, `select public.join_with_code($1, 'Sam')`, [code])).rejects.toThrow(/does not exist/)
+  })
+
+  it('joins a household once the request is approved', async () => {
+    await requestAndApprove(db, OWNER, PARTNER, code, 'Sam')
     const members = await as(db, PARTNER, `select user_id from public.household_member where household_id = $1`, [homeId])
     expect(members).toHaveLength(2)
-  })
-
-  it('rejects someone who already belongs to a household', async () => {
-    await expect(as(db, OUTSIDER, `select public.join_with_code($1, 'Jordan')`, [code])).rejects.toThrow(
-      /you already belong to a household/,
-    )
   })
 
   it('lets any member list codes, but hides them from outsiders', async () => {
@@ -68,23 +65,24 @@ describe('invite codes', () => {
     expect(await as(db, LATECOMER, `select * from public.invite_preview($1)`, [code])).toHaveLength(1)
   })
 
-  it('rejects a revoked code', async () => {
+  it('answers a revoked code with no request', async () => {
     const revoked = await newCode(PARTNER, homeId)
     await as(db, PARTNER, `update public.household_invite_code set revoked_at = now() where code = $1`, [revoked])
     expect(await as(db, LATECOMER, `select * from public.invite_preview($1)`, [revoked])).toEqual([])
-    expect(await as(db, LATECOMER, `select public.join_with_code($1, 'Riley') as id`, [revoked])).toEqual([{ id: null }])
+    expect(await as(db, LATECOMER, `select public.request_to_join($1, 'Riley') as id`, [revoked])).toEqual([{ id: null }])
   })
 
-  it('rejects an expired code', async () => {
+  it('answers an expired code with no request', async () => {
     const expired = await newCode(OWNER, homeId)
     await db.query(`update public.household_invite_code set expires_at = now() - interval '1 minute' where code = $1`, [expired])
     expect(await as(db, LATECOMER, `select * from public.invite_preview($1)`, [expired])).toEqual([])
-    expect(await as(db, LATECOMER, `select public.join_with_code($1, 'Riley') as id`, [expired])).toEqual([{ id: null }])
+    expect(await as(db, LATECOMER, `select public.request_to_join($1, 'Riley') as id`, [expired])).toEqual([{ id: null }])
   })
 
   it('keeps a code reusable until it expires', async () => {
-    const [row] = await as<{ id: string }>(db, LATECOMER, `select public.join_with_code($1, 'Riley') as id`, [code])
-    expect(row!.id).toBe(homeId)
+    await requestAndApprove(db, OWNER, LATECOMER, code, 'Riley')
+    const members = await as(db, OWNER, `select user_id from public.household_member where household_id = $1`, [homeId])
+    expect(members).toHaveLength(3)
   })
 
   it('removes the old email invites', async () => {

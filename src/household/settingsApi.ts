@@ -1,7 +1,7 @@
 import type { Client } from '../lib/supabase'
 
 // Household settings and account management (see supabase/migrations/20261210110000_membership_management.sql).
-// RLS lets owners edit the household row and each member edit their own display name.
+// RLS lets the owner and admins edit the household row and each member edit their own display name.
 
 export interface HouseholdSettings {
   name: string
@@ -36,6 +36,12 @@ export async function changePassword(client: Client, password: string): Promise<
 
 export async function removeMember(client: Client, userId: string): Promise<void> {
   const { error } = await client.rpc('remove_member', { p_user_id: userId })
+  if (error) throw error
+}
+
+/** Owner only: make someone an admin, or back to a regular member. */
+export async function setMemberRole(client: Client, userId: string, role: 'admin' | 'member'): Promise<void> {
+  const { error } = await client.rpc('set_member_role', { p_user_id: userId, p_role: role })
   if (error) throw error
 }
 

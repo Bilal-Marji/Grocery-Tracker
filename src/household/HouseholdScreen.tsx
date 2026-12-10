@@ -9,7 +9,8 @@ import { Avatar, IconTile } from '../ui/ios/IconTile'
 import { Cell, InsetGroup, SwitchCell } from '../ui/ios/List'
 import { playSound, setSoundsEnabled, soundsEnabled } from '../lib/sound'
 import { LargeTitleScreen } from '../ui/ios/Screen'
-import { createInviteCode, revokeInviteCode, type Membership } from './api'
+import { answerJoinRequest, createInviteCode, isAdminRole, revokeInviteCode, type Member, type Membership, type Role } from './api'
+import { WaitingCard, useMyJoinRequest } from './JoinRequest'
 import { inviteLink } from './inviteLink'
 import type { MembersState } from './useMembers'
 import { SettingsSheets, type SettingsSheet } from './SettingsSheets'
@@ -30,10 +31,27 @@ export function HouseholdScreen({
   /** Reload the signed-in user's membership after settings, role or household changes. */
   onMembershipChanged?: () => void
 }) {
-  const isOwner = membership.role === 'owner'
+  const isAdmin = isAdminRole(membership.role)
   const [sheet, setSheet] = useState<SettingsSheet | null>(null)
   const closeSheet = useCallback(() => setSheet(null), [])
-  const editHousehold = isOwner ? () => setSheet({ kind: 'household' }) : undefined
+  const editHousehold = isAdmin ? () => setSheet({ kind: 'household' }) : undefined
+  // A request to join another household: when it's approved, this person moves, so reload.
+  const myRequest = useMyJoinRequest(client, onMembershipChanged)
+  const [answering, setAnswering] = useState<string | null>(null)
+
+  async function answer(id: string, approve: boolean) {
+    setAnswering(id)
+    setInviteError(null)
+    try {
+      await answerJoinRequest(client, id, approve)
+      playSound(approve ? 'success' : 'select')
+    } catch (err) {
+      setInviteError(friendlyError(err))
+    } finally {
+      setAnswering(null)
+      await members.reload()
+    }
+  }
   const [inviteBusy, setInviteBusy] = useState(false)
   const [inviteError, setInviteError] = useState<string | null>(null)
 
@@ -54,23 +72,54 @@ export function HouseholdScreen({
   return (
     <LargeTitleScreen title="Household" bottomInset>
       <InsetGroup>
-        <Cell title="Name" detail={membership.householdName} chevron={isOwner} onClick={editHousehold} />
-        <Cell title="People Eating" detail={membership.peopleCount} chevron={isOwner} onClick={editHousehold} />
-        <Cell title="Shopping Day" detail={WEEKDAY_NAMES[membership.shoppingDow]} chevron={isOwner} onClick={editHousehold} />
+        <Cell title="Name" detail={membership.householdName} chevron={isAdmin} onClick={editHousehold} />
+        <Cell title="People Eating" detail={membership.peopleCount} chevron={isAdmin} onClick={editHousehold} />
+        <Cell title="Shopping Day" detail={WEEKDAY_NAMES[membership.shoppingDow]} chevron={isAdmin} onClick={editHousehold} />
       </InsetGroup>
+
+      {isAdmin && members.requests.length > 0 && (
+        <InsetGroup header="Asking to join" footer="Only let in people you know. Members can share codes, but you decide who joins.">
+          {members.requests.map((r) => (
+            <Cell
+              key={r.id}
+              leading={<Avatar name={r.displayName} seed={r.id} size={32} />}
+              title={r.displayName}
+              subtitle={`Asked ${new Date(r.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`}
+              trailing={
+                <div className="flex gap-3">
+                  <Button variant="destructive" disabled={answering !== null} onClick={() => void answer(r.id, false)} aria-label={`Decline ${r.displayName}`}>
+                    Decline
+                  </Button>
+                  <Button
+                    variant="plain"
+                    className="font-semibold"
+                    busy={answering === r.id}
+                    busyLabel="…"
+                    disabled={answering !== null}
+                    onClick={() => void answer(r.id, true)}
+                    aria-label={`Approve ${r.displayName}`}
+                  >
+                    Approve
+                  </Button>
+                </div>
+              }
+            />
+          ))}
+        </InsetGroup>
+      )}
 
       <InsetGroup
         header="Members"
-        footer="Invite codes work for 7 days and anyone with one can join, so share them only with your household."
+        footer={isAdmin ? 'Invite codes work for 7 days. Anyone who uses one asks to join, and you or an admin approve them.' : 'Invite codes work for 7 days. The owner or an admin approves everyone who asks to join.'}
       >
         {(members.members ?? []).map((m) => (
           <Cell
             key={m.userId}
             leading={<Avatar name={m.displayName} seed={m.userId} size={32} />}
             title={m.userId === userId ? `${m.displayName} (You)` : m.displayName}
-            detail={m.role === 'owner' ? 'Owner' : 'Member'}
-            chevron={isOwner && m.userId !== userId}
-            onClick={isOwner && m.userId !== userId ? () => setSheet({ kind: 'member', member: m }) : undefined}
+            detail={ROLE_LABEL[m.role]}
+            chevron={canManage(membership.role, m, userId)}
+            onClick={canManage(membership.role, m, userId) ? () => setSheet({ kind: 'member', member: m }) : undefined}
           />
         ))}
         {members.invites.map((inv) => (
@@ -111,9 +160,18 @@ export function HouseholdScreen({
       <InlineError message={members.error ?? inviteError} />
       <SoundsGroup />
 
+      {myRequest.request && <WaitingCard request={myRequest.request} onCancel={myRequest.cancel} />}
+
       <InsetGroup header="Account">
         <Cell title="Your Name" detail={membership.displayName} chevron onClick={() => setSheet({ kind: 'name' })} />
         <Cell title="Change Password" chevron onClick={() => setSheet({ kind: 'password' })} />
+        {!myRequest.request && (
+          <Cell
+            title="Join Another Household"
+            chevron
+            onClick={() => setSheet({ kind: 'join', alone: (members.members?.length ?? 1) <= 1 })}
+          />
+        )}
         <Cell title="Leave Household" tone="destructive" onClick={() => setSheet({ kind: 'leave' })} />
         <Cell title="Delete Account" tone="destructive" onClick={() => setSheet({ kind: 'delete' })} />
       </InsetGroup>
@@ -126,6 +184,7 @@ export function HouseholdScreen({
         membership={membership}
         onMembersChanged={() => void members.reload()}
         onMembershipChanged={onMembershipChanged}
+        onJoinRequested={() => void myRequest.reload()}
         onSignOut={onSignOut}
       />
 
@@ -142,6 +201,15 @@ export function HouseholdScreen({
       </InsetGroup>
     </LargeTitleScreen>
   )
+}
+
+const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', admin: 'Admin', member: 'Member' }
+
+/** The owner manages everyone else; an admin manages regular members only. */
+function canManage(myRole: Role, member: Member, myId: string): boolean {
+  if (member.userId === myId) return false
+  if (myRole === 'owner') return true
+  return myRole === 'admin' && member.role === 'member'
 }
 
 /** Per-phone setting: stored on this device only, like the iOS keyboard-clicks switch. */

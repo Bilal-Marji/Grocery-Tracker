@@ -55,3 +55,10 @@ export async function as<T = Record<string, unknown>>(
     return res.rows
   })
 }
+
+/** The full join flow: `uid` asks to join with `code`, then `approver` (owner or admin) lets them in. */
+export async function requestAndApprove(db: Db, approver: string, uid: string, code: string, name: string): Promise<void> {
+  const [req] = await as<{ id: string | null }>(db, uid, `select public.request_to_join($1, $2) as id`, [code, name])
+  if (!req?.id) throw new Error(`no join request for code ${code}`)
+  await as(db, approver, `select public.approve_join_request($1)`, [req.id])
+}

@@ -23,15 +23,17 @@ const membership: Membership = {
   shoppingDow: 0,
   peopleCount: 4,
   role: 'owner',
-  displayName: 'Bilal',
+  displayName: 'Sam',
 }
 
 const members: MembersState = {
   members: [
-    { userId: 'u1', displayName: 'Bilal', role: 'owner' },
-    { userId: 'u2', displayName: 'Alex', role: 'member' },
+    { userId: 'u1', displayName: 'Sam', role: 'owner' },
+    { userId: 'u2', displayName: 'Alex', role: 'admin' },
+    { userId: 'u3', displayName: 'Jordan', role: 'member' },
   ],
   invites: [{ code: 'K7QH2MXP', expiresAt: '2026-12-17T12:00:00Z' }],
+  requests: [{ id: 'r1', displayName: 'Riley', createdAt: '2026-12-10T12:00:00Z' }],
   error: null,
   reload: async () => undefined,
 }
@@ -39,8 +41,8 @@ const members: MembersState = {
 function fakeClient(invited: boolean): Client {
   return {
     auth: { signInWithPassword: async () => ({ error: { message: 'Invalid login credentials' } }) },
-    rpc: async () => ({
-      data: invited ? [{ household_name: 'Home', invited_by_name: 'Alex' }] : [],
+    rpc: async (name: string) => ({
+      data: name === 'my_join_request' ? [] : invited ? [{ household_name: 'Home', invited_by_name: 'Alex' }] : [],
       error: null,
     }),
   } as unknown as Client

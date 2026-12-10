@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { addUser, as, createDb, type Db } from './harness'
+import { addUser, as, createDb, requestAndApprove, type Db } from './harness'
 
 const OWNER = '00000000-0000-4000-8000-000000000001'
 const PARTNER = '00000000-0000-4000-8000-000000000002'
@@ -87,7 +87,7 @@ describe('household bootstrap', () => {
   it('lets a partner join with an invite code', async () => {
     expect(await as(db, PARTNER, `select * from public.household where id = $1`, [homeId])).toHaveLength(0)
     const [invite] = await as<{ code: string }>(db, OWNER, `select public.create_invite_code($1) as code`, [homeId])
-    await as(db, PARTNER, `select public.join_with_code($1, 'Partner')`, [invite!.code])
+    await requestAndApprove(db, OWNER, PARTNER, invite!.code, 'Partner')
     expect(await as(db, PARTNER, `select id from public.item where id = $1`, [milkId])).toHaveLength(1)
   })
 })
@@ -120,7 +120,7 @@ describe('isolation between households', () => {
   it('gives the anonymous role no access beyond the keep-alive ping', async () => {
     await expect(as(db, null, `select * from public.item`)).rejects.toThrow(/permission denied/)
     await expect(as(db, null, `select * from public.household`)).rejects.toThrow(/permission denied/)
-    await expect(as(db, null, `select public.join_with_code('ABCDEFGH', 'x')`)).rejects.toThrow(/permission denied/)
+    await expect(as(db, null, `select public.request_to_join('ABCDEFGH', 'x')`)).rejects.toThrow(/permission denied/)
     await expect(as(db, null, `select public.create_household('x', 'y')`)).rejects.toThrow(/permission denied/)
     expect(await as(db, null, `select public.keepalive() as ok`)).toEqual([{ ok: true }])
   })

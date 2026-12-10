@@ -70,7 +70,17 @@ function HouseholdGate({ client, userId }: { client: Client; userId: string }) {
     )
   }
   if (!state.membership) return <HouseholdSetup client={client} onDone={load} onSignOut={signOut} />
-  return <LiveApp client={client} userId={userId} membership={state.membership} onSignOut={signOut} onMembershipChanged={refresh} />
+  // Keyed by household: moving to another one (an approved join request) starts every hook fresh.
+  return (
+    <LiveApp
+      key={state.membership.householdId}
+      client={client}
+      userId={userId}
+      membership={state.membership}
+      onSignOut={signOut}
+      onMembershipChanged={refresh}
+    />
+  )
 }
 
 function LiveApp({

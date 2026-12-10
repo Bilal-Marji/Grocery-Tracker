@@ -1,17 +1,20 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import type { Client } from '../lib/supabase'
 import { friendlyError } from '../lib/errors'
 import { playSound } from '../lib/sound'
 import { WEEKDAY_NAMES } from '../domain/schedule'
 import { Button } from '../ui/ios/Button'
 import { InlineError } from '../ui/ios/Feedback'
-import { Avatar } from '../ui/ios/IconTile'
 import { Cell, InsetGroup, PickerCell, StepperCell, TextFieldCell } from '../ui/ios/List'
 import { LargeTitleScreen } from '../ui/ios/Screen'
-import { createHousehold, joinWithCode, previewInvite, type InvitePreview } from './api'
-import { clearPendingInvite, isValidCode, normalizeCode, pendingInviteCode } from './inviteLink'
+import { createHousehold } from './api'
+import { clearPendingInvite, pendingInviteCode } from './inviteLink'
+import { JoinForm, WaitingCard, useMyJoinRequest } from './JoinRequest'
 
-/** Shown after sign-in when the person is not in a household yet: join with a code, or create one. */
+/**
+ * Shown after sign-in when the person is not in a household yet: ask to join with a code (and wait
+ * for approval), or create one.
+ */
 export function HouseholdSetup({
   client,
   onDone,
@@ -36,9 +39,27 @@ export function HouseholdSetup({
     clearPendingInvite()
     onDone()
   }
+  // Approved (or declined): reload, which opens the household if they're in.
+  const { request, reload, cancel } = useMyJoinRequest(client, onDone)
+
+  if (request === undefined) return <LargeTitleScreen title="Join a Household" trailing={signOut}>{null}</LargeTitleScreen>
+  if (request) {
+    return (
+      <LargeTitleScreen title="Almost There" trailing={signOut}>
+        <WaitingCard request={request} onCancel={cancel} />
+      </LargeTitleScreen>
+    )
+  }
   return mode === 'join' ? (
     <LargeTitleScreen title="Join a Household" trailing={signOut}>
-      <JoinForm client={client} initialCode={initialCode} onDone={done} />
+      <JoinForm
+        client={client}
+        initialCode={initialCode}
+        onRequested={() => {
+          clearPendingInvite()
+          void reload()
+        }}
+      />
       <Button variant="plain" onClick={() => setMode('create')}>
         Create a Household Instead
       </Button>
@@ -53,90 +74,6 @@ export function HouseholdSetup({
   )
 }
 
-function JoinForm({ client, initialCode, onDone }: { client: Client; initialCode: string; onDone: () => void }) {
-  const [code, setCode] = useState(initialCode)
-  const [preview, setPreview] = useState<InvitePreview | null | undefined>(undefined)
-  const [displayName, setDisplayName] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const normalized = normalizeCode(code)
-  const complete = isValidCode(normalized)
-
-  useEffect(() => {
-    if (!complete) {
-      setPreview(undefined)
-      return
-    }
-    let live = true
-    previewInvite(client, normalized)
-      .then((p) => live && setPreview(p))
-      .catch(() => live && setPreview(null))
-    return () => {
-      live = false
-    }
-  }, [client, normalized, complete])
-
-  const inviter = preview?.invitedByName ?? 'Someone'
-
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    setError(null)
-    try {
-      await joinWithCode(client, normalized, displayName.trim())
-      playSound('success')
-      onDone()
-    } catch (err) {
-      setError(friendlyError(err))
-      setBusy(false)
-    }
-  }
-
-  return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-8">
-      <InsetGroup
-        header="Invite code"
-        footer={complete && preview === null ? 'That code is not valid or has expired. Ask for a new one.' : 'Eight letters and numbers, from the invite link.'}
-      >
-        <TextFieldCell
-          label="Code"
-          autoCapitalize="characters"
-          autoCorrect="off"
-          spellCheck={false}
-          placeholder="ABCD2345"
-          required
-          maxLength={12}
-          value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
-        />
-      </InsetGroup>
-      {preview && (
-        <div className="flex items-center gap-3 rounded-group bg-surface px-4 py-4">
-          <Avatar name={inviter} seed={inviter} size={44} />
-          <p>
-            <strong className="font-semibold">{inviter}</strong> invited you to{' '}
-            <strong className="font-semibold">{preview.householdName}</strong>. Join to share one grocery list.
-          </p>
-        </div>
-      )}
-      <InsetGroup header="About you" footer="This is how you'll show up to everyone else at home.">
-        <TextFieldCell
-          label="Your Name"
-          autoComplete="given-name"
-          placeholder="First name"
-          required
-          maxLength={40}
-          value={displayName}
-          onChange={(e) => setDisplayName(e.target.value)}
-        />
-      </InsetGroup>
-      <InlineError message={error} />
-      <Button type="submit" busy={busy} busyLabel="Joining…" disabled={!preview}>
-        {preview ? `Join ${preview.householdName}` : 'Join'}
-      </Button>
-    </form>
-  )
-}
 function CreateForm({ client, onDone }: { client: Client; onDone: () => void }) {
   const [name, setName] = useState('Home')
   const [displayName, setDisplayName] = useState('')

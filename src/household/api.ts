@@ -3,7 +3,10 @@ import type { Client } from '../lib/supabase'
 // Thin, typed wrappers over the household tables and RPCs (see supabase/migrations).
 // Row Level Security on the server decides what each call can see or change.
 
-export type Role = 'owner' | 'member'
+export type Role = 'owner' | 'admin' | 'member'
+
+/** Owner and admins approve join requests, edit household settings and remove regular members. */
+export const isAdminRole = (role: Role) => role === 'owner' || role === 'admin'
 
 export interface Membership {
   householdId: string
@@ -107,12 +110,56 @@ export async function previewInvite(client: Client, code: string): Promise<Invit
   return row ? { householdName: row.household_name, invitedByName: row.invited_by_name } : null
 }
 
-export async function joinWithCode(client: Client, code: string, displayName: string): Promise<string> {
-  const { data, error } = await client.rpc('join_with_code', { p_code: code, p_display_name: displayName })
+/** Asks to join the household behind a code; the owner or an admin approves. Replaces any earlier request. */
+export async function requestToJoin(client: Client, code: string, displayName: string): Promise<void> {
+  const { data, error } = await client.rpc('request_to_join', { p_code: code, p_display_name: displayName })
   if (error) throw error
   // A wrong code answers null (so every guess counts against the limit).
   if (!data) throw new Error('This invite code is invalid or has expired.')
-  return data as string
+}
+
+export interface MyJoinRequest {
+  householdName: string
+  createdAt: string
+}
+
+/** The signed-in person's waiting request, if any. */
+export async function fetchMyJoinRequest(client: Client): Promise<MyJoinRequest | null> {
+  const { data, error } = await client.rpc('my_join_request')
+  if (error) throw error
+  const row = (data as { household_name: string; created_at: string }[] | null)?.[0]
+  return row ? { householdName: row.household_name, createdAt: row.created_at } : null
+}
+
+export async function cancelJoinRequest(client: Client): Promise<void> {
+  const { error } = await client.rpc('cancel_join_request')
+  if (error) throw error
+}
+
+export interface JoinRequest {
+  id: string
+  displayName: string
+  createdAt: string
+}
+
+/** Requests waiting on this household (row security shows them to the owner and admins only). */
+export async function fetchJoinRequests(client: Client, householdId: string): Promise<JoinRequest[]> {
+  const { data, error } = await client
+    .from('household_join_request')
+    .select('id, display_name, created_at')
+    .eq('household_id', householdId)
+    .order('created_at')
+  if (error) throw error
+  return (data as { id: string; display_name: string; created_at: string }[]).map((r) => ({
+    id: r.id,
+    displayName: r.display_name,
+    createdAt: r.created_at,
+  }))
+}
+
+export async function answerJoinRequest(client: Client, id: string, approve: boolean): Promise<void> {
+  const { error } = await client.rpc(approve ? 'approve_join_request' : 'decline_join_request', { p_request_id: id })
+  if (error) throw error
 }
 
 /** Active (unexpired, unrevoked) codes of the household, newest first. */
