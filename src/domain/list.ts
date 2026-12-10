@@ -61,7 +61,10 @@ export function deriveList(
                 ? 'added'
                 : null
     if (!reason) continue
-    const suggested = reason === 'added' ? 1 : (f?.packages ?? 1)
+    const predicted = f?.packages
+    // A bad forecast (NaN, 0, negative) must never put "NaN ×" or "0 ×" on the list.
+    const suggested =
+      reason === 'added' || predicted == null || !Number.isFinite(predicted) || predicted < 1 ? 1 : Math.ceil(predicted)
     entries.push({
       itemId: item.id,
       reason,

@@ -59,4 +59,17 @@ describe('stock fold', () => {
   it('does not change stock for "lasted" reports', () => {
     expect(foldStock(milk, [ev('purchase', 2000, 1), ev('lasted', 2000, 4)]).qty).toBe(2000)
   })
+
+  it('restores an event when its void is itself voided (undo the undo)', () => {
+    const use = ev('use', 500, 2)
+    const undo = ev('void', null, 3, { voidsEventId: use.id })
+    const redo = ev('void', null, 4, { voidsEventId: undo.id })
+    expect(foldStock(milk, [ev('purchase', 2000, 1), use, undo, redo]).qty).toBe(1500)
+  })
+
+  it('never goes negative or NaN from bad quantities', () => {
+    expect(foldStock(milk, [ev('count', -300, 1)]).qty).toBe(0)
+    expect(foldStock(milk, [ev('purchase', Number.NaN, 1)]).qty).toBe(0)
+    expect(foldStock(milk, [ev('purchase', 1000, 1), ev('use', -500, 2)]).qty).toBe(1000)
+  })
 })

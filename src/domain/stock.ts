@@ -39,8 +39,26 @@ const UNKNOWN: StockState = { qty: null, status: 'unknown', flaggedLow: false, l
 
 /** Events that still count: voids and the events they cancel are removed. */
 export function activeEvents(events: InventoryEvent[]): InventoryEvent[] {
-  const voided = new Set(events.filter((e) => e.type === 'void' && e.voidsEventId).map((e) => e.voidsEventId))
-  return events.filter((e) => e.type !== 'void' && !voided.has(e.id))
+  // A void can itself be voided ("undo the undo"): only voids still in effect cancel their target.
+  const voidersOf = new Map<string, InventoryEvent[]>()
+  for (const e of events) {
+    if (e.type !== 'void' || !e.voidsEventId) continue
+    const list = voidersOf.get(e.voidsEventId)
+    if (list) list.push(e)
+    else voidersOf.set(e.voidsEventId, [e])
+  }
+  const memo = new Map<string, boolean>()
+  const isVoided = (id: string, seen: Set<string>): boolean => {
+    const cached = memo.get(id)
+    if (cached !== undefined) return cached
+    if (seen.has(id)) return false // malformed cycle: ignore
+    seen.add(id)
+    const result = (voidersOf.get(id) ?? []).some((v) => !isVoided(v.id, seen))
+    seen.delete(id)
+    memo.set(id, result)
+    return result
+  }
+  return events.filter((e) => e.type !== 'void' && !isVoided(e.id, new Set()))
 }
 
 function chronological(a: InventoryEvent, b: InventoryEvent): number {
@@ -53,7 +71,8 @@ export function foldStock(item: StockItem, events: InventoryEvent[]): StockState
   let lastChangeAt: string | null = null
 
   for (const e of activeEvents(events.filter((ev) => ev.itemId === item.id)).sort(chronological)) {
-    const amount = e.qtyBase ?? 0
+    // Bad input (NaN, Infinity, negative) must never make stock negative or NaN.
+    const amount = e.qtyBase !== null && Number.isFinite(e.qtyBase) && e.qtyBase > 0 ? e.qtyBase : 0
     switch (e.type) {
       case 'purchase':
         qty = (qty ?? 0) + amount

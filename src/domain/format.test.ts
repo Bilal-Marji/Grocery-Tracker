@@ -38,4 +38,9 @@ describe('formatting estimates', () => {
     expect(formatOnHand(0, 'ml', null, true)).toBe('Probably out')
     expect(formatOnHand(0, 'ml', null, false)).toBe('All gone')
   })
+
+  it('says "Not sure yet" instead of "NaN left" for a non-finite amount', () => {
+    expect(formatOnHand(Number.NaN, 'count', null)).toBe('Not sure yet')
+    expect(formatOnHand(Number.POSITIVE_INFINITY, 'ml', null, true)).toBe('Not sure yet')
+  })
 })

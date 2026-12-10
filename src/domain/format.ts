@@ -22,7 +22,7 @@ export function formatBase(qty: number, unit: BaseUnit): string {
  * reads "Probably out" (only a person can say "All gone").
  */
 export function formatOnHand(qty: number | null, unit: BaseUnit, pkg: PackageInfo | null, estimated = false): string {
-  if (qty === null) return 'Not sure yet'
+  if (qty === null || !Number.isFinite(qty)) return 'Not sure yet'
   if (qty <= 0) return estimated ? 'Probably out' : 'All gone'
   if (unit === 'count') return estimated ? `About ${Math.max(1, Math.round(qty))} left` : `${trim(qty)} left`
   if (pkg && pkg.qty > 0) {

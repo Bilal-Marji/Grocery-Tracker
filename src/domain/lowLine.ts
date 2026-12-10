@@ -14,8 +14,8 @@ export interface LowLineItem {
 
 export function householdLowLine(item: LowLineItem, peopleCount: number): number {
   if (item.minOnHand > 0) return item.minOnHand
-  const people = Math.min(20, Math.max(1, Math.round(peopleCount)))
-  const pack = item.packageQty > 0 ? item.packageQty : 1
+  const people = Number.isFinite(peopleCount) ? Math.min(20, Math.max(1, Math.round(peopleCount))) : 2
+  const pack = Number.isFinite(item.packageQty) && item.packageQty > 0 ? item.packageQty : 1
   const line = Math.min(pack, pack * 0.25 * (people / 2))
   return item.baseUnit === 'count' ? Math.max(1, Math.round(line)) : Math.round(line)
 }
