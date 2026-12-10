@@ -213,3 +213,14 @@ describe('running low triggers', () => {
     expect(f.reason).toMatch(/Running low|runs out/i)
   })
 })
+
+describe('bad quantities', () => {
+  it('keeps the estimate and suggestion finite when a count is NaN or negative', () => {
+    for (const bad of [Number.NaN, -500]) {
+      const f = forecastItem(milk, [...weeklyHistory(4, 5), ev('count', bad, 1)], ctx)
+      expect(Number.isFinite(f.rate)).toBe(true)
+      expect(f.estimate === null || (Number.isFinite(f.estimate) && f.estimate >= 0)).toBe(true)
+      expect(Number.isFinite(f.packages)).toBe(true)
+    }
+  })
+})
