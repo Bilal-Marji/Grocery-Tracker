@@ -7,6 +7,13 @@ const milk = { minOnHand: 0, baseUnit: 'ml' as const, packageQty: 2000 }
 const loaf = { minOnHand: 0, baseUnit: 'count' as const, packageQty: 1 }
 
 describe('household low line', () => {
+  it('falls back to a sane line when the household size or package size is not a number', () => {
+    expect(householdLowLine(milk, Number.NaN)).toBe(500)
+    expect(householdLowLine(eggs, Number.NaN)).toBe(3)
+    expect(householdLowLine({ ...milk, packageQty: Number.NaN }, 2)).toBe(0)
+    expect(householdLowLine({ ...loaf, packageQty: Number.POSITIVE_INFINITY }, 2)).toBe(1)
+  })
+
   it('grows with the household', () => {
     expect(householdLowLine(eggs, 2)).toBe(3)
     expect(householdLowLine(eggs, 4)).toBe(6)
