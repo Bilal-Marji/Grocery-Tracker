@@ -6,6 +6,7 @@ import { activeEvents, type InventoryEvent } from '../domain/stock'
 import { formatBase, formatOnHand, formatPackages } from '../domain/format'
 import { describeDays, LASTS_CHOICES, smartDaysPerPackage } from '../domain/priors'
 import { LOCATION_LABEL } from '../domain/staples'
+import { formatUnitPrice, priceLine, unitPriceCents, type PricedPurchase } from '../domain/prices'
 import type { Member } from '../household/api'
 import { playSound } from '../lib/sound'
 import { Button } from '../ui/ios/Button'
@@ -44,6 +45,7 @@ export function ItemSheet({
   members,
   userId,
   peopleCount,
+  prices = NO_PRICES,
   onClose,
   onEdit,
   onLogged,
@@ -53,6 +55,8 @@ export function ItemSheet({
   members: Member[]
   userId: string
   peopleCount: number
+  /** Priced purchases for the whole household (from usePrices). */
+  prices?: PricedPurchase[]
   onClose: () => void
   onEdit: (item: Item) => void
   onLogged: (message: string, eventId: string | null) => void
@@ -236,6 +240,8 @@ export function ItemSheet({
         </InsetGroup>
       )}
 
+      <PricesGroup item={current} prices={prices} storeName={(id) => (id ? (data.storeById.get(id)?.name ?? 'A store') : 'Unknown store')} />
+
       <Button
         variant="destructive"
         onClick={() => {
@@ -246,6 +252,30 @@ export function ItemSheet({
         Stop Tracking {current.name}
       </Button>
     </Sheet>
+  )
+}
+
+const NO_PRICES: PricedPurchase[] = []
+
+/** What this item has cost at each store, from the household's own receipts. */
+function PricesGroup({ item, prices, storeName }: { item: Item; prices: PricedPurchase[]; storeName: (id: string | null) => string }) {
+  const mine = prices.filter((p) => p.itemId === item.id).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
+  if (mine.length === 0) return null
+  const line = priceLine(mine, item.baseUnit, storeName)
+  return (
+    <InsetGroup header="Prices" footer={line ?? undefined}>
+      {mine.slice(0, 4).map((p, i) => {
+        const unit = unitPriceCents(p, item.baseUnit)
+        return (
+          <Cell
+            key={`${p.occurredAt}-${i}`}
+            title={storeName(p.storeId)}
+            subtitle={new Date(p.occurredAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}
+            detail={unit === null ? '' : formatUnitPrice(unit, item.baseUnit)}
+          />
+        )
+      })}
+    </InsetGroup>
   )
 }
 
