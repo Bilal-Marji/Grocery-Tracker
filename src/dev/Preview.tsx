@@ -65,6 +65,7 @@ function sampleItems(empty: boolean): Item[] {
     priorDaysPerPackage: null,
     archived: false,
     pkg: { id: `p-${s.key}`, label: s.packageLabel, qty: s.packageQty },
+    pkgs: [{ id: `p-${s.key}`, label: s.packageLabel, qty: s.packageQty, isDefault: true }],
   }))
 }
 
@@ -163,6 +164,7 @@ function useFakeData(empty: boolean): HouseholdData {
           priorDaysPerPackage: x.priorDaysPerPackage,
           archived: false,
           pkg: { id: `p-${x.id}`, label: x.packageLabel, qty: x.packageQty },
+          pkgs: [{ id: `p-${x.id}`, label: x.packageLabel, qty: x.packageQty, isDefault: true }],
         })),
       ])
       for (const x of added) {

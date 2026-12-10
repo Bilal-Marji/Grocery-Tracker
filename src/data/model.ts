@@ -29,6 +29,15 @@ export interface Item {
   priorDaysPerPackage: number | null
   archived: boolean
   pkg: (PackageInfo & { id: string }) | null
+  /** Every package size for this item, default first. */
+  pkgs: PackageOption[]
+}
+
+export interface PackageOption {
+  id: string
+  label: string
+  qty: number
+  isDefault: boolean
 }
 
 export interface Trip {
@@ -79,6 +88,9 @@ export function toItem(r: ItemRow): Item {
     priorDaysPerPackage: r.prior_days_per_package == null ? null : Number(r.prior_days_per_package),
     archived: r.archived_at !== null,
     pkg: pkg ? { id: pkg.id, label: pkg.label, qty: Number(pkg.base_qty) } : null,
+    pkgs: r.package_size
+      .map((p) => ({ id: p.id, label: p.label, qty: Number(p.base_qty), isDefault: p.id === pkg?.id }))
+      .sort((a, b) => Number(b.isDefault) - Number(a.isDefault)),
   }
 }
 
