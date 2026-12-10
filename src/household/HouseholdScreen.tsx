@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
 import { LogOut, UserPlus } from 'lucide-react'
 import type { Client } from '../lib/supabase'
 import { friendlyError } from '../lib/errors'
@@ -11,6 +11,7 @@ import { playSound, setSoundsEnabled, soundsEnabled } from '../lib/sound'
 import { LargeTitleScreen } from '../ui/ios/Screen'
 import { cancelInvite, inviteMember, type Membership } from './api'
 import type { MembersState } from './useMembers'
+import { SettingsSheets, type SettingsSheet } from './SettingsSheets'
 
 export function HouseholdScreen({
   client,
@@ -18,22 +19,28 @@ export function HouseholdScreen({
   membership,
   members,
   onSignOut,
+  onMembershipChanged,
 }: {
   client: Client
   userId: string
   membership: Membership
   members: MembersState
   onSignOut: () => void
+  /** Reload the signed-in user's membership after settings, role or household changes. */
+  onMembershipChanged?: () => void
 }) {
   const isOwner = membership.role === 'owner'
   const [inviting, setInviting] = useState(false)
+  const [sheet, setSheet] = useState<SettingsSheet | null>(null)
+  const closeSheet = useCallback(() => setSheet(null), [])
+  const editHousehold = isOwner ? () => setSheet({ kind: 'household' }) : undefined
 
   return (
     <LargeTitleScreen title="Household" bottomInset>
       <InsetGroup>
-        <Cell title="Name" detail={membership.householdName} />
-        <Cell title="People Eating" detail={membership.peopleCount} />
-        <Cell title="Shopping Day" detail={WEEKDAY_NAMES[membership.shoppingDow]} />
+        <Cell title="Name" detail={membership.householdName} chevron={isOwner} onClick={editHousehold} />
+        <Cell title="People Eating" detail={membership.peopleCount} chevron={isOwner} onClick={editHousehold} />
+        <Cell title="Shopping Day" detail={WEEKDAY_NAMES[membership.shoppingDow]} chevron={isOwner} onClick={editHousehold} />
       </InsetGroup>
 
       <InsetGroup
@@ -50,6 +57,8 @@ export function HouseholdScreen({
             leading={<Avatar name={m.displayName} seed={m.userId} size={32} />}
             title={m.userId === userId ? `${m.displayName} (You)` : m.displayName}
             detail={m.role === 'owner' ? 'Owner' : 'Member'}
+            chevron={isOwner && m.userId !== userId}
+            onClick={isOwner && m.userId !== userId ? () => setSheet({ kind: 'member', member: m }) : undefined}
           />
         ))}
         {members.invites.map((email) => (
@@ -97,6 +106,24 @@ export function HouseholdScreen({
       )}
 
       <SoundsGroup />
+
+      <InsetGroup header="Account">
+        <Cell title="Your Name" detail={membership.displayName} chevron onClick={() => setSheet({ kind: 'name' })} />
+        <Cell title="Change Password" chevron onClick={() => setSheet({ kind: 'password' })} />
+        <Cell title="Leave Household" tone="destructive" onClick={() => setSheet({ kind: 'leave' })} />
+        <Cell title="Delete Account" tone="destructive" onClick={() => setSheet({ kind: 'delete' })} />
+      </InsetGroup>
+
+      <SettingsSheets
+        sheet={sheet}
+        onClose={closeSheet}
+        client={client}
+        userId={userId}
+        membership={membership}
+        onMembersChanged={() => void members.reload()}
+        onMembershipChanged={onMembershipChanged}
+        onSignOut={onSignOut}
+      />
 
       <InsetGroup>
         <button

@@ -43,6 +43,13 @@ function HouseholdGate({ client, userId }: { client: Client; userId: string }) {
 
   useEffect(load, [load])
 
+  // Quiet re-fetch after settings or membership changes: no launch screen flash.
+  const refresh = useCallback(() => {
+    fetchMembership(client, userId)
+      .then((membership) => setState({ status: 'ready', membership }))
+      .catch((e: unknown) => setState({ status: 'error', message: friendlyError(e) }))
+  }, [client, userId])
+
   const signOut = () => void client.auth.signOut()
 
   if (state.status === 'loading') return <LaunchScreen />
@@ -59,12 +66,24 @@ function HouseholdGate({ client, userId }: { client: Client; userId: string }) {
     )
   }
   if (!state.membership) return <HouseholdSetup client={client} onDone={load} onSignOut={signOut} />
-  return <LiveApp client={client} userId={userId} membership={state.membership} onSignOut={signOut} />
+  return <LiveApp client={client} userId={userId} membership={state.membership} onSignOut={signOut} onMembershipChanged={refresh} />
 }
 
-function LiveApp({ client, userId, membership, onSignOut }: { client: Client; userId: string; membership: Membership; onSignOut: () => void }) {
+function LiveApp({
+  client,
+  userId,
+  membership,
+  onSignOut,
+  onMembershipChanged,
+}: {
+  client: Client
+  userId: string
+  membership: Membership
+  onSignOut: () => void
+  onMembershipChanged: () => void
+}) {
   const members = useMembers(client, membership)
   const data = useHouseholdData(client, membership, userId)
   if (!data.ready) return <LaunchScreen />
-  return <MainTabs client={client} userId={userId} membership={membership} members={members} data={data} onSignOut={onSignOut} />
+  return <MainTabs client={client} userId={userId} membership={membership} members={members} data={data} onSignOut={onSignOut} onMembershipChanged={onMembershipChanged} />
 }
