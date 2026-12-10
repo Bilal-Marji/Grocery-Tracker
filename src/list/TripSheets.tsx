@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
 import type { HouseholdData, Purchase } from '../data/useHouseholdData'
 import { packageQty, type Item } from '../data/model'
@@ -96,9 +96,12 @@ export function ReviewTripSheet({
   const [extra, setExtra] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Pinned when the review opens, so a retry after a lost reply targets the same trip with the same ids.
+  const attempt = useRef<{ tripId: string | null; ids: Map<string, string> }>({ tripId: null, ids: new Map() })
 
   useEffect(() => {
     if (!open) return
+    attempt.current = { tripId: data.trip?.id ?? null, ids: new Map() }
     setError(null)
     setBusy(false)
     setLines(
@@ -120,12 +123,18 @@ export function ReviewTripSheet({
       if (!item || line.packs <= 0) continue
       const price = parsePrice(line.price)
       if (price === undefined) return setError(`Check the price for ${item.name}: use something like 5.49.`)
-      purchases.push({ itemId: item.id, qtyBase: item.pkgs.length > 1 ? purchasedQty(line.packs, item.pkgs, line.pkgId) : line.packs * packageQty(item), priceCents: price })
+      const ids = attempt.current.ids
+      if (!ids.has(item.id)) ids.set(item.id, crypto.randomUUID())
+      purchases.push({ id: ids.get(item.id)!, itemId: item.id, qtyBase: item.pkgs.length > 1 ? purchasedQty(line.packs, item.pkgs, line.pkgId) : line.packs * packageQty(item), priceCents: price })
     }
+    const tripId = attempt.current.tripId
+    if (!tripId) return setError("Couldn't find this trip. Go back and try again.")
     setBusy(true)
-    const ok = await data.finishTrip(purchases)
+    const outcome = await data.finishTrip(tripId, purchases)
     setBusy(false)
-    if (!ok) return setError("Couldn't finish the trip just now. Check your connection and try again; nothing was lost.")
+    if (outcome === 'failed') return setError("Couldn't finish the trip just now. Check your connection and try again; nothing was lost.")
+    if (outcome === 'finished-elsewhere')
+      return setError("Someone already finished this trip on another phone, so these weren't added. Mark them as bought in the Pantry.")
     playSound('success')
     onFinished(purchases.length)
   }

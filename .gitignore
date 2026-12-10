@@ -18,6 +18,7 @@ coverage/
 .impeccable/live/
 .impeccable/review/
 .impeccable/config.local.json
+.claude/worktrees/
 
 # Editors / OS
 .vscode/*

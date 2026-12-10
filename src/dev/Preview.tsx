@@ -188,11 +188,11 @@ function useFakeData(empty: boolean): HouseholdData {
     clearOverride: async (itemId) => setOverrides((prev) => prev.filter((o) => o.itemId !== itemId)),
     startTrip: async (storeId) => setTrip((t) => ({ ...t, startedAt: now(), startedBy: 'u1', storeId })),
     stopTrip: async () => setTrip((t) => ({ ...t, startedAt: null })),
-    finishTrip: async (purchases) => {
+    finishTrip: async (_tripId, purchases) => {
       for (const p of purchases) push(p.itemId, 'purchase', p.qtyBase)
       setOverrides([])
       setTrip({ id: crypto.randomUUID(), plannedFor: '2026-11-01', startedAt: null, startedBy: null, storeId: null })
-      return true
+      return 'ok'
     },
     addStore: async (name) => {
       const s = { id: crypto.randomUUID(), name, sort: 999 }

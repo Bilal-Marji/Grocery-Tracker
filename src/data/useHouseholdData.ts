@@ -8,6 +8,7 @@ import { deriveList, type ListEntry, type OverrideAction } from '../domain/list'
 import type { BaseUnit, Importance, Location, TrackingMode } from '../domain/staples'
 import type { Membership } from '../household/api'
 import * as outbox from './outbox'
+import { finishTripOnce, type FinishOutcome } from './finishTrip'
 import { forecastItems, stockItems, toEvent, toItem, type EventRow, type Item, type ItemRow, type Override, type Store, type Trip } from './model'
 
 export interface NewItem {
@@ -34,6 +35,8 @@ export type ItemPatch = Partial<Omit<NewItem, 'initial'>> & {
 }
 
 export interface Purchase {
+  /** Event id, kept the same across retries of one review so nothing is recorded twice. */
+  id: string
   itemId: string
   qtyBase: number
   priceCents: number | null
@@ -64,7 +67,8 @@ export interface HouseholdData {
   clearOverride: (itemId: string) => Promise<void>
   startTrip: (storeId: string | null) => Promise<void>
   stopTrip: () => Promise<void>
-  finishTrip: (purchases: Purchase[]) => Promise<boolean>
+  /** Finishes the trip the review was opened for (not whichever trip is open now). */
+  finishTrip: (tripId: string, purchases: Purchase[]) => Promise<FinishOutcome>
   addStore: (name: string) => Promise<Store | null>
   refresh: () => Promise<void>
   clearError: () => void
@@ -427,20 +431,26 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
   }, [client, trip, run])
 
   const finishTrip = useCallback(
-    async (purchases: Purchase[]) => {
-      if (!trip) return false
-      return run(async () => {
-        const nextPlanned = nextShoppingDate(addDays(localDateIn(membership.timezone), 1), membership.shoppingDow)
-        const { error } = await client.rpc('finish_trip', {
-          p_trip_id: trip.id,
-          p_purchases: purchases.map((p) => ({ id: crypto.randomUUID(), item_id: p.itemId, qty_base: p.qtyBase, price_cents: p.priceCents })),
-          p_next_planned_for: nextPlanned,
-        })
-        if (error) throw error
+    async (tripId: string, purchases: Purchase[]): Promise<FinishOutcome> => {
+      const nextPlanned = nextShoppingDate(addDays(localDateIn(membership.timezone), 1), membership.shoppingDow)
+      const rows = purchases.map((p) => ({ id: p.id, item_id: p.itemId, qty_base: p.qtyBase, price_cents: p.priceCents }))
+      try {
+        const outcome = await finishTripOnce(
+          {
+            finish: () => client.rpc('finish_trip', { p_trip_id: tripId, p_purchases: rows, p_next_planned_for: nextPlanned }),
+            existing: (ids) => client.from('inventory_event').select('id').in('id', ids),
+          },
+          rows,
+        )
         await load()
-      })
+        return outcome
+      } catch {
+        // The review sheet shows its own message; refetch so a trip that did finish shows up.
+        void load()
+        return 'failed'
+      }
     },
-    [client, trip, membership.timezone, membership.shoppingDow, load, run],
+    [client, membership.timezone, membership.shoppingDow, load],
   )
 
   const addStore = useCallback(
