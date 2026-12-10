@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { addUser, as, createDb, type Db } from './harness'
+import { addUser, as, createDb, requestAndApprove, type Db } from './harness'
 
 const OWNER = '00000000-0000-4000-8000-000000000011'
 const PARTNER = '00000000-0000-4000-8000-000000000012'
@@ -11,7 +11,7 @@ let homeId: string
 
 async function join(uid: string, _email: string, name: string) {
   const [row] = await as<{ code: string }>(db, OWNER, `select public.create_invite_code($1) as code`, [homeId])
-  await as(db, uid, `select public.join_with_code($1, $2)`, [row!.code, name])
+  await requestAndApprove(db, OWNER, uid, row!.code, name)
 }
 
 async function roles() {
@@ -85,7 +85,7 @@ describe('membership management', () => {
     await expect(as(db, PARTNER, `select public.transfer_ownership($1)`, [PARTNER])).rejects.toThrow(/only the owner/)
     await expect(as(db, OWNER, `select public.transfer_ownership($1)`, [OUTSIDER])).rejects.toThrow(/not a member/)
     await as(db, OWNER, `select public.transfer_ownership($1)`, [THIRD])
-    expect(await roles()).toEqual({ [OWNER]: 'member', [PARTNER]: 'member', [THIRD]: 'owner' })
+    expect(await roles()).toEqual({ [OWNER]: 'admin', [PARTNER]: 'member', [THIRD]: 'owner' })
   })
 
   it('delete_my_account leaves the household and deletes the auth user', async () => {

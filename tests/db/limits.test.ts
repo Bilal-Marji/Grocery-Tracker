@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { addUser, as, createDb, type Db } from './harness'
+import { addUser, as, createDb, requestAndApprove, type Db } from './harness'
 
 // Attacks straight at the database, the way someone skipping the website would: floods, oversize
 // values, caps. Every limit must hold here, not just in the app.
@@ -22,7 +22,7 @@ beforeEach(async () => {
   const [home] = await as<{ id: string }>(db, OWNER, `select public.create_household('Home', 'Alex', 'UTC', 4) as id`)
   homeId = home!.id
   const [code] = await as<{ code: string }>(db, OWNER, `select public.create_invite_code($1) as code`, [homeId])
-  await as(db, PARTNER, `select public.join_with_code($1, 'Sam')`, [code!.code])
+  await requestAndApprove(db, OWNER, PARTNER, code!.code, 'Sam')
   const [item] = await as<{ id: string }>(db, OWNER, `insert into public.item (household_id, name) values ($1, 'Milk') returning id`, [homeId])
   itemId = item!.id
 })
@@ -100,7 +100,7 @@ describe('per-household caps', () => {
       [homeId],
     )
     const [code] = await as<{ code: string }>(db, OWNER, `select public.create_invite_code($1) as code`, [homeId])
-    await expect(as(db, STRANGER, `select public.join_with_code($1, 'Jordan')`, [code!.code])).rejects.toThrow(/12 members/)
+    await expect(requestAndApprove(db, OWNER, STRANGER, code!.code, 'Jordan')).rejects.toThrow(/12 members/)
   })
 
   it('caps events at 3000 a day per household', async () => {
@@ -132,10 +132,10 @@ describe('bounds and validation', () => {
 describe('attacks from the security review', () => {
   it('counts wrong code guesses, so joining cannot be brute-forced', async () => {
     for (let i = 0; i < 10; i++) {
-      expect(await as(db, STRANGER, `select public.join_with_code('ZZZZZZZZ', 'X') as id`)).toEqual([{ id: null }])
+      expect(await as(db, STRANGER, `select public.request_to_join('ZZZZZZZZ', 'X') as id`)).toEqual([{ id: null }])
     }
     const [code] = await as<{ code: string }>(db, OWNER, `select public.create_invite_code($1) as code`, [homeId])
-    await expect(as(db, STRANGER, `select public.join_with_code($1, 'X')`, [code!.code])).rejects.toThrow(/rate limit exceeded/)
+    await expect(as(db, STRANGER, `select public.request_to_join($1, 'X')`, [code!.code])).rejects.toThrow(/rate limit exceeded/)
   })
 
   it('lets an owner past their daily write limit still leave or delete their account', async () => {

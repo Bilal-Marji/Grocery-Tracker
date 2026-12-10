@@ -8,12 +8,14 @@ import { InlineError } from '../ui/ios/Feedback'
 import { Cell, InsetGroup, PickerCell, StepperCell, TextFieldCell } from '../ui/ios/List'
 import { Sheet } from '../ui/ios/Sheet'
 import type { Member, Membership } from './api'
+import { JoinForm } from './JoinRequest'
 import {
   MIN_PASSWORD_LENGTH,
   changePassword,
   deleteMyAccount,
   leaveHousehold,
   removeMember,
+  setMemberRole,
   transferOwnership,
   updateDisplayName,
   updateHousehold,
@@ -26,6 +28,8 @@ export type SettingsSheet =
   | { kind: 'member'; member: Member }
   | { kind: 'leave' }
   | { kind: 'delete' }
+  /** Ask to join another household; `alone` when this person is the only one in their current one. */
+  | { kind: 'join'; alone: boolean }
 
 const TITLES: Record<SettingsSheet['kind'], string> = {
   household: 'Edit Household',
@@ -34,6 +38,7 @@ const TITLES: Record<SettingsSheet['kind'], string> = {
   member: 'Member',
   leave: 'Leave Household',
   delete: 'Delete Account',
+  join: 'Join Another Household',
 }
 
 /**
@@ -48,6 +53,7 @@ export function SettingsSheets({
   membership,
   onMembersChanged,
   onMembershipChanged,
+  onJoinRequested,
   onSignOut,
 }: {
   sheet: SettingsSheet | null
@@ -59,6 +65,8 @@ export function SettingsSheets({
   onMembersChanged: () => void
   /** Reload the signed-in user's membership (household settings, role, or no household at all). */
   onMembershipChanged?: () => void
+  /** A join request for another household was just filed. */
+  onJoinRequested?: () => void
   onSignOut: () => void
 }) {
   // Remember the last sheet (adjusting state during render) and count opens so each form starts fresh.
@@ -89,13 +97,26 @@ export function SettingsSheets({
         body = <PasswordForm {...common} client={client} />
         break
       case 'member':
-        body = <MemberActions {...common} client={client} member={shown.member} onSaved={membershipChanged} />
+        body = <MemberActions {...common} client={client} myRole={membership.role} member={shown.member} onSaved={membershipChanged} />
         break
       case 'leave':
         body = <LeaveForm {...common} client={client} membership={membership} onSaved={membershipChanged} />
         break
       case 'delete':
         body = <DeleteForm {...common} client={client} onDeleted={onSignOut} />
+        break
+      case 'join':
+        body = (
+          <JoinForm
+            key={opens}
+            client={client}
+            current={{ householdName: membership.householdName, alone: shown.alone }}
+            onRequested={() => {
+              onClose()
+              onJoinRequested?.()
+            }}
+          />
+        )
         break
     }
   }
@@ -252,11 +273,13 @@ function PasswordForm({ client, onClose }: { client: Client; onClose: () => void
 
 function MemberActions({
   client,
+  myRole,
   member,
   onSaved,
   onClose,
 }: {
   client: Client
+  myRole: Membership['role']
   member: Member
   onSaved: () => void
   onClose: () => void
@@ -268,16 +291,28 @@ function MemberActions({
   }
   const owner = useSubmit(() => transferOwnership(client, member.userId), done)
   const remove = useSubmit(() => removeMember(client, member.userId), done)
+  const role = useSubmit(() => setMemberRole(client, member.userId, member.role === 'admin' ? 'member' : 'admin'), done)
+  const isOwner = myRole === 'owner'
   return (
     <div className="flex flex-col gap-6">
-      <InsetGroup header={member.displayName}>
-        <Cell title="Make Owner" tone="tint" onClick={() => setConfirming('owner')} />
+      <InsetGroup
+        header={member.displayName}
+        footer={isOwner ? 'Admins approve people who ask to join, remove regular members and edit the household.' : undefined}
+      >
+        {isOwner && (
+          <Cell
+            title={role.busy ? 'Saving…' : member.role === 'admin' ? 'Remove Admin' : 'Make Admin'}
+            tone="tint"
+            onClick={role.busy ? undefined : () => void role.submit()}
+          />
+        )}
+        {isOwner && <Cell title="Make Owner" tone="tint" onClick={() => setConfirming('owner')} />}
         <Cell title="Remove from Household" tone="destructive" onClick={() => setConfirming('remove')} />
       </InsetGroup>
-      <InlineError message={owner.error ?? remove.error} />
+      <InlineError message={owner.error ?? remove.error ?? role.error} />
       {confirming === 'owner' && (
         <ConfirmBlock
-          text={`${member.displayName} becomes the owner and you become a regular member. Only they can undo this.`}
+          text={`${member.displayName} becomes the owner and you become an admin. Only they can undo this.`}
           label="Make Owner"
           busy={owner.busy}
           onConfirm={() => void owner.submit()}
@@ -285,7 +320,7 @@ function MemberActions({
       )}
       {confirming === 'remove' && (
         <ConfirmBlock
-          text={`${member.displayName} loses access to this household. You can invite them again later.`}
+          text={`${member.displayName} loses access to this household. They can ask to join again with a code.`}
           label="Remove"
           destructive
           busy={remove.busy}
@@ -316,8 +351,8 @@ function LeaveForm({
   )
   const text =
     membership.role === 'owner'
-      ? `You will lose access to ${membership.householdName}. The longest-standing member becomes the owner. If you are the only member, the household and all its data are deleted.`
-      : `You will lose access to ${membership.householdName}. Someone in it can invite you back.`
+      ? `You will lose access to ${membership.householdName}. An admin (or else the longest-standing member) becomes the owner. If you are the only member, the household and all its data are deleted.`
+      : `You will lose access to ${membership.householdName}. You can ask to join again with an invite code.`
   return (
     <div className="flex flex-col gap-6">
       <ConfirmBlock text={text} label="Leave Household" destructive busy={busy} onConfirm={() => void submit()} />
