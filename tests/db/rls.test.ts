@@ -84,39 +84,11 @@ describe('household bootstrap', () => {
     )
   })
 
-  it('lets an invited partner join, matching email case-insensitively', async () => {
+  it('lets a partner join with an invite code', async () => {
     expect(await as(db, PARTNER, `select * from public.household where id = $1`, [homeId])).toHaveLength(0)
-
-    await as(db, OWNER, `insert into public.household_invite (household_id, email) values ($1, 'partner@example.com')`, [
-      homeId,
-    ])
-    const invites = await as<{ household_name: string; invited_by_name: string }>(
-      db,
-      PARTNER,
-      `select household_name, invited_by_name from public.my_pending_invites()`,
-    )
-    expect(invites).toEqual([{ household_name: 'Home', invited_by_name: 'Owner' }])
-
-    await as(db, PARTNER, `select public.accept_household_invite($1, 'Partner')`, [homeId])
-    const members = await as(db, PARTNER, `select user_id from public.household_member where household_id = $1`, [
-      homeId,
-    ])
-    expect(members).toHaveLength(2)
+    const [invite] = await as<{ code: string }>(db, OWNER, `select public.create_invite_code($1) as code`, [homeId])
+    await as(db, PARTNER, `select public.join_with_code($1, 'Partner')`, [invite!.code])
     expect(await as(db, PARTNER, `select id from public.item where id = $1`, [milkId])).toHaveLength(1)
-  })
-
-  it('does not let someone accept an invite they did not receive', async () => {
-    await expect(as(db, OUTSIDER, `select public.accept_household_invite($1, 'Sneaky')`, [homeId])).rejects.toThrow(
-      /no invitation/,
-    )
-  })
-
-  it('does not let a non-owner create invites', async () => {
-    await expect(
-      as(db, PARTNER, `insert into public.household_invite (household_id, email) values ($1, 'x@example.com')`, [
-        homeId,
-      ]),
-    ).rejects.toThrow(/row-level security/)
   })
 })
 
@@ -148,7 +120,7 @@ describe('isolation between households', () => {
   it('gives the anonymous role no access beyond the keep-alive ping', async () => {
     await expect(as(db, null, `select * from public.item`)).rejects.toThrow(/permission denied/)
     await expect(as(db, null, `select * from public.household`)).rejects.toThrow(/permission denied/)
-    await expect(as(db, null, `select public.my_pending_invites()`)).rejects.toThrow(/permission denied/)
+    await expect(as(db, null, `select public.join_with_code('ABCDEFGH', 'x')`)).rejects.toThrow(/permission denied/)
     await expect(as(db, null, `select public.create_household('x', 'y')`)).rejects.toThrow(/permission denied/)
     expect(await as(db, null, `select public.keepalive() as ok`)).toEqual([{ ok: true }])
   })
