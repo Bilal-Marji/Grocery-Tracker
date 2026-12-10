@@ -82,4 +82,12 @@ describe('derived grocery list with predictions', () => {
     const list = deriveList(items, stock, [{ itemId: 'milk', action: 'adjust', qtyPackages: 1 }], forecasts)
     expect(list[0]).toMatchObject({ itemId: 'milk', qtyPackages: 1, adjusted: true })
   })
+
+  it('suggests at least one whole package when the forecast amount is NaN, zero or fractional', () => {
+    for (const [packages, expected] of [[Number.NaN, 1], [0, 1], [-2, 1], [1.4, 2]] as const) {
+      const bad = new Map([['milk', { ...forecasts.get('milk')!, packages }]])
+      const entry = deriveList(items, stock, [], bad).find((e) => e.itemId === 'milk')
+      expect(entry?.qtyPackages).toBe(expected)
+    }
+  })
 })
