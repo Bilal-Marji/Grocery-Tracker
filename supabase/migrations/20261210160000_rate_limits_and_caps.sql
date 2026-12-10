@@ -146,7 +146,9 @@ begin
     end if;
   end if;
   -- Not a member: row security rejects this write anyway, so don't let it take the lock below.
-  if auth.uid() is not null and not private.is_household_member(new.household_id) then
+  -- (household_member rows are only added by our own functions, for people not in it yet.)
+  if tg_table_name <> 'household_member' and auth.uid() is not null
+     and not private.is_household_member(new.household_id) then
     return new;
   end if;
   -- One writer per household and table at a time, so two inserts can't both slip under a cap.
