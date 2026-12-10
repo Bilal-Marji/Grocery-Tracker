@@ -5,33 +5,119 @@ import { Button } from '../ui/ios/Button'
 import { InlineError } from '../ui/ios/Feedback'
 import { InsetGroup, TextFieldCell } from '../ui/ios/List'
 
-// Accounts are created by the household owner (public sign-up is off), so this screen only signs in.
-// The autocomplete hints let iCloud Keychain fill it with Face ID.
+type Mode = 'signin' | 'signup' | 'verify' | 'forgot' | 'reset'
+
+const MIN_PASSWORD = 10
+
+// Sign in, create an account, confirm it with the emailed code, or reset a forgotten password.
+// Codes (not links) keep everything inside the installed app: on iPhone a link opens Safari instead.
+// The autocomplete hints let iCloud Keychain fill and save passwords with Face ID.
 export function LoginScreen({ client }: { client: Client }) {
+  const [mode, setMode] = useState<Mode>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [note, setNote] = useState<string | null>(null)
+
+  const go = (next: Mode) => {
+    setMode(next)
+    setError(null)
+    setNote(null)
+    setCode('')
+  }
+
+  async function attempt(work: () => Promise<void>) {
+    setBusy(true)
+    setError(null)
+    try {
+      await work()
+    } catch (e) {
+      setError(friendlyError(e))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
-    setBusy(true)
-    setError(null)
-    const { error } = await client.auth.signInWithPassword({ email: email.trim(), password })
-    setBusy(false)
-    if (error) setError(friendlyError(error))
+    const addr = email.trim()
+    await attempt(async () => {
+      if (mode === 'signin') {
+        const { error } = await client.auth.signInWithPassword({ email: addr, password })
+        if (error) throw error
+      } else if (mode === 'signup') {
+        if (password.length < MIN_PASSWORD) throw new Error(`Use at least ${MIN_PASSWORD} characters for your password.`)
+        const { data, error } = await client.auth.signUp({ email: addr, password })
+        if (error) throw error
+        // With email checks on there is no session yet: the code is in their inbox.
+        if (!data.session) {
+          go('verify')
+          setNote(`We emailed a code to ${addr}.`)
+        }
+      } else if (mode === 'verify') {
+        const { error } = await client.auth.verifyOtp({ email: addr, token: code.trim(), type: 'signup' })
+        if (error) throw error
+      } else if (mode === 'forgot') {
+        const { error } = await client.auth.resetPasswordForEmail(addr)
+        if (error) throw error
+        go('reset')
+        setNote(`If ${addr} has an account, a code is on its way.`)
+      } else {
+        if (password.length < MIN_PASSWORD) throw new Error(`Use at least ${MIN_PASSWORD} characters for your password.`)
+        const { error } = await client.auth.verifyOtp({ email: addr, token: code.trim(), type: 'recovery' })
+        if (error) throw error
+        const { error: updateError } = await client.auth.updateUser({ password })
+        if (updateError) throw updateError
+      }
+    })
   }
+
+  async function resend() {
+    const addr = email.trim()
+    await attempt(async () => {
+      const { error } =
+        mode === 'verify' ? await client.auth.resend({ type: 'signup', email: addr }) : await client.auth.resetPasswordForEmail(addr)
+      if (error) throw error
+      setNote('Sent another code.')
+    })
+  }
+
+  const title = {
+    signin: 'Welcome back!',
+    signup: 'Create your account',
+    verify: 'Check your email',
+    forgot: 'Reset your password',
+    reset: 'Choose a new password',
+  }[mode]
+  const subtitle = {
+    signin: "Sign in to see what's in the fridge (without opening it).",
+    signup: 'One account per person. You can start a household or join one with an invite code.',
+    verify: 'Type the code from the email to finish signing up.',
+    forgot: "We'll email you a code to set a new password.",
+    reset: 'Type the code from the email and a new password.',
+  }[mode]
+  const action = {
+    signin: ['Sign In', 'Signing In…'],
+    signup: ['Create Account', 'Creating…'],
+    verify: ['Confirm', 'Checking…'],
+    forgot: ['Send Code', 'Sending…'],
+    reset: ['Save Password', 'Saving…'],
+  }[mode]
+  const needsPassword = mode === 'signin' || mode === 'signup' || mode === 'reset'
+  const needsCode = mode === 'verify' || mode === 'reset'
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-[calc(env(safe-area-inset-top)+12vh)] pb-[calc(env(safe-area-inset-bottom)+24px)]">
       <div className="flex flex-col items-center text-center">
         <img src="/pwa-192x192.png" alt="" className="size-[88px] rounded-[22%] shadow-card" />
-        <h1 className="mt-6 text-title1 font-bold">Welcome back!</h1>
-        <p className="mt-2 max-w-[18rem] text-body text-label-2">Sign in to see what's in the fridge (without opening it).</p>
+        <h1 className="mt-6 text-title1 font-bold">{title}</h1>
+        <p className="mt-2 max-w-[18rem] text-body text-label-2">{subtitle}</p>
       </div>
 
       <form onSubmit={onSubmit} className="mt-10 flex flex-1 flex-col gap-8">
-        <InsetGroup>
+        <InsetGroup footer={mode === 'signup' ? `At least ${MIN_PASSWORD} characters, with letters and numbers.` : undefined}>
           <TextFieldCell
             label="Email"
             type="email"
@@ -43,29 +129,64 @@ export function LoginScreen({ client }: { client: Client }) {
             spellCheck={false}
             placeholder="you@example.com"
             required
+            readOnly={needsCode}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
-          <TextFieldCell
-            label="Password"
-            type="password"
-            name="password"
-            autoComplete="current-password"
-            placeholder="Required"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+          {needsCode && (
+            <TextFieldCell
+              label="Code"
+              name="code"
+              autoComplete="one-time-code"
+              inputMode="numeric"
+              placeholder="6 digits"
+              required
+              maxLength={10}
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\s/g, ''))}
+            />
+          )}
+          {needsPassword && (
+            <TextFieldCell
+              label={mode === 'reset' ? 'New Password' : 'Password'}
+              type="password"
+              name="password"
+              autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+              placeholder="Required"
+              required
+              minLength={mode === 'signin' ? undefined : MIN_PASSWORD}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          )}
         </InsetGroup>
+        {note && <p className="-mt-4 px-4 text-footnote text-label-2">{note}</p>}
         <InlineError message={error} />
 
         <div className="mt-auto flex flex-col gap-3">
-          <Button type="submit" busy={busy} busyLabel="Signing In…">
-            Sign In
+          <Button type="submit" busy={busy} busyLabel={action[1]}>
+            {action[0]}
           </Button>
-          <p className="px-6 text-center text-footnote text-label-2">
-            No account yet? Ask whoever runs your household to make you one.
-          </p>
+          {mode === 'signin' && (
+            <>
+              <Button variant="plain" onClick={() => go('signup')}>
+                Create an Account
+              </Button>
+              <Button variant="plain" onClick={() => go('forgot')}>
+                Forgot Password?
+              </Button>
+            </>
+          )}
+          {needsCode && (
+            <Button variant="plain" onClick={() => void resend()}>
+              Send Another Code
+            </Button>
+          )}
+          {mode !== 'signin' && (
+            <Button variant="plain" onClick={() => go('signin')}>
+              {mode === 'signup' ? 'I Already Have an Account' : 'Back to Sign In'}
+            </Button>
+          )}
         </div>
       </form>
     </div>
