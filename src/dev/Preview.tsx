@@ -210,7 +210,7 @@ function PreviewTabs({ empty }: { empty: boolean }) {
 export function PreviewApp({ screen }: { screen: string }) {
   if (screen === 'login') return <LoginScreen client={fakeClient(false)} />
   if (screen === 'setup' || screen === 'join') {
-    return <HouseholdSetup client={fakeClient(screen === 'join')} onDone={() => undefined} onSignOut={() => undefined} />
+    return <HouseholdSetup client={fakeClient(screen === 'join')} inviteCode={screen === 'join' ? 'K7QH2MXP' : undefined} onDone={() => undefined} onSignOut={() => undefined} />
   }
   // ?preview=app (sample pantry) or ?preview=empty (first run); pick a tab with #list, #pantry…
   return <PreviewTabs empty={screen === 'empty'} />

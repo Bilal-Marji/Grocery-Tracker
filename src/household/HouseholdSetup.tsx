@@ -12,8 +12,19 @@ import { createHousehold, joinWithCode, previewInvite, type InvitePreview } from
 import { clearPendingInvite, isValidCode, normalizeCode, pendingInviteCode } from './inviteLink'
 
 /** Shown after sign-in when the person is not in a household yet: join with a code, or create one. */
-export function HouseholdSetup({ client, onDone, onSignOut }: { client: Client; onDone: () => void; onSignOut: () => void }) {
-  const [initialCode] = useState(() => pendingInviteCode() ?? '')
+export function HouseholdSetup({
+  client,
+  onDone,
+  onSignOut,
+  inviteCode,
+}: {
+  client: Client
+  onDone: () => void
+  onSignOut: () => void
+  /** Overrides the code from the URL or storage (used by the dev preview). */
+  inviteCode?: string
+}) {
+  const [initialCode] = useState(() => inviteCode ?? pendingInviteCode() ?? '')
   const [mode, setMode] = useState<'join' | 'create'>(initialCode ? 'join' : 'create')
 
   const signOut = (
