@@ -21,10 +21,14 @@ export interface Member {
   role: Role
 }
 
-export interface PendingInvite {
-  householdId: string
+export interface InvitePreview {
   householdName: string
   invitedByName: string | null
+}
+
+export interface InviteCode {
+  code: string
+  expiresAt: string
 }
 
 interface MembershipRow {
@@ -54,16 +58,6 @@ export async function fetchMembership(client: Client, userId: string): Promise<M
   }
 }
 
-export async function fetchPendingInvites(client: Client): Promise<PendingInvite[]> {
-  const { data, error } = await client.rpc('my_pending_invites')
-  if (error) throw error
-  return (data as { household_id: string; household_name: string; invited_by_name: string | null }[]).map((r) => ({
-    householdId: r.household_id,
-    householdName: r.household_name,
-    invitedByName: r.invited_by_name,
-  }))
-}
-
 export interface NewHousehold {
   name: string
   displayName: string
@@ -84,14 +78,6 @@ export async function createHousehold(client: Client, input: NewHousehold): Prom
   return data as string
 }
 
-export async function acceptInvite(client: Client, householdId: string, displayName: string): Promise<void> {
-  const { error } = await client.rpc('accept_household_invite', {
-    p_household_id: householdId,
-    p_display_name: displayName,
-  })
-  if (error) throw error
-}
-
 export async function fetchMembers(client: Client, householdId: string): Promise<Member[]> {
   const { data, error } = await client
     .from('household_member')
@@ -106,24 +92,44 @@ export async function fetchMembers(client: Client, householdId: string): Promise
   }))
 }
 
-export async function fetchInvites(client: Client, householdId: string): Promise<string[]> {
+/** Makes a new shareable code for the household (any member can invite). */
+export async function createInviteCode(client: Client, householdId: string): Promise<string> {
+  const { data, error } = await client.rpc('create_invite_code', { p_household_id: householdId })
+  if (error) throw error
+  return data as string
+}
+
+/** Who invited you and to which household; null when the code is unknown, expired or revoked. Works signed out. */
+export async function previewInvite(client: Client, code: string): Promise<InvitePreview | null> {
+  const { data, error } = await client.rpc('invite_preview', { p_code: code })
+  if (error) throw error
+  const row = (data as { household_name: string; invited_by_name: string | null }[] | null)?.[0]
+  return row ? { householdName: row.household_name, invitedByName: row.invited_by_name } : null
+}
+
+export async function joinWithCode(client: Client, code: string, displayName: string): Promise<string> {
+  const { data, error } = await client.rpc('join_with_code', { p_code: code, p_display_name: displayName })
+  if (error) throw error
+  return data as string
+}
+
+/** Active (unexpired, unrevoked) codes of the household, newest first. */
+export async function listInviteCodes(client: Client, householdId: string): Promise<InviteCode[]> {
   const { data, error } = await client
-    .from('household_invite')
-    .select('email')
+    .from('household_invite_code')
+    .select('code, expires_at')
     .eq('household_id', householdId)
-    .order('created_at')
+    .is('revoked_at', null)
+    .gt('expires_at', new Date().toISOString())
+    .order('created_at', { ascending: false })
   if (error) throw error
-  return (data as { email: string }[]).map((r) => r.email)
+  return (data as { code: string; expires_at: string }[]).map((r) => ({ code: r.code, expiresAt: r.expires_at }))
 }
 
-export async function inviteMember(client: Client, householdId: string, email: string, invitedBy: string) {
+export async function revokeInviteCode(client: Client, code: string) {
   const { error } = await client
-    .from('household_invite')
-    .insert({ household_id: householdId, email: email.trim().toLowerCase(), invited_by: invitedBy })
-  if (error) throw error
-}
-
-export async function cancelInvite(client: Client, householdId: string, email: string) {
-  const { error } = await client.from('household_invite').delete().eq('household_id', householdId).eq('email', email)
+    .from('household_invite_code')
+    .update({ revoked_at: new Date().toISOString() })
+    .eq('code', code)
   if (error) throw error
 }
