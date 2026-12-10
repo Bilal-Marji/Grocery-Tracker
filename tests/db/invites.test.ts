@@ -36,10 +36,11 @@ describe('invite codes', () => {
     await expect(as(db, OUTSIDER, `select public.create_invite_code($1)`, [homeId])).rejects.toThrow(/not a member/)
   })
 
-  it('previews the household for anyone holding the code, even signed out', async () => {
-    const rows = await as(db, null, `select * from public.invite_preview($1)`, [code.toLowerCase()])
+  it('previews the household for a signed-in person holding the code, never signed out', async () => {
+    const rows = await as(db, LATECOMER, `select * from public.invite_preview($1)`, [code.toLowerCase()])
     expect(rows).toEqual([{ household_name: 'Home', invited_by_name: 'Alex' }])
-    expect(await as(db, null, `select * from public.invite_preview('ZZZZZZZZ')`)).toEqual([])
+    expect(await as(db, LATECOMER, `select * from public.invite_preview('ZZZZZZZZ')`)).toEqual([])
+    await expect(as(db, null, `select * from public.invite_preview($1)`, [code])).rejects.toThrow(/permission denied/)
   })
 
   it('does not let anon read the code table or join', async () => {
@@ -64,20 +65,20 @@ describe('invite codes', () => {
     expect(await as(db, PARTNER, `select code from public.household_invite_code where household_id = $1`, [homeId])).toHaveLength(1)
     expect(await as(db, OUTSIDER, `select code from public.household_invite_code where household_id = $1`, [homeId])).toHaveLength(0)
     await as(db, OUTSIDER, `update public.household_invite_code set revoked_at = now() where code = $1`, [code])
-    expect(await as(db, null, `select * from public.invite_preview($1)`, [code])).toHaveLength(1)
+    expect(await as(db, LATECOMER, `select * from public.invite_preview($1)`, [code])).toHaveLength(1)
   })
 
   it('rejects a revoked code', async () => {
     const revoked = await newCode(PARTNER, homeId)
     await as(db, PARTNER, `update public.household_invite_code set revoked_at = now() where code = $1`, [revoked])
-    expect(await as(db, null, `select * from public.invite_preview($1)`, [revoked])).toEqual([])
+    expect(await as(db, LATECOMER, `select * from public.invite_preview($1)`, [revoked])).toEqual([])
     await expect(as(db, LATECOMER, `select public.join_with_code($1, 'Riley')`, [revoked])).rejects.toThrow(/invalid or has expired/)
   })
 
   it('rejects an expired code', async () => {
     const expired = await newCode(OWNER, homeId)
     await db.query(`update public.household_invite_code set expires_at = now() - interval '1 minute' where code = $1`, [expired])
-    expect(await as(db, null, `select * from public.invite_preview($1)`, [expired])).toEqual([])
+    expect(await as(db, LATECOMER, `select * from public.invite_preview($1)`, [expired])).toEqual([])
     await expect(as(db, LATECOMER, `select public.join_with_code($1, 'Riley')`, [expired])).rejects.toThrow(/invalid or has expired/)
   })
 
