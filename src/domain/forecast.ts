@@ -5,7 +5,8 @@
 //    as about one and a half packages of evidence; every observed interval (count to count, count
 //    to "all gone", "lasted N days" reports) adds real evidence, recent weeks weighted more
 //    (35-day half-life, 7 days when usage clearly changed).
-//  * Estimate: the logged amount minus rate x days since anyone last touched the item.
+//  * Estimate: the logged amounts walked forward, using up the rate between every change (purchases
+//    included), so usage before a purchase is never forgotten.
 //  * Decisions: probabilities from the rate's uncertainty, a service level per item (essentials are
 //    kept more reliably), and a shelf-life cap so perishables are never overbought.
 import { activeEvents, foldStock, type InventoryEvent, type StockStatus } from './stock'
@@ -235,6 +236,52 @@ function weekdayOf(date: IsoDate): string {
   return WEEKDAY_NAMES[dayOfWeek(date)] ?? date
 }
 
+/**
+ * How much is probably left: the logged amounts walked forward in time, using up `rate` per day
+ * between every change, so what was used before a purchase isn't forgotten. A logged "used" counts
+ * as at least what the rate says went in that time; a discard comes on top of it.
+ * `guessed` is how much of the drop since the last count is the rate's guess, not a logged amount.
+ */
+function walkEstimate(events: InventoryEvent[], rate: number, nowMs: number): { qty: number | null; guessed: number } {
+  let qty: number | null = null
+  let guessed = 0
+  let clock = 0
+  for (const e of activeEvents(events).sort(chronological)) {
+    const ms = Date.parse(e.occurredAt)
+    const amount = e.qtyBase !== null && Number.isFinite(e.qtyBase) && e.qtyBase > 0 ? e.qtyBase : 0
+    const due = qty === null ? 0 : Math.min(qty, rate * Math.max(0, (ms - clock) / DAY))
+    switch (e.type) {
+      case 'count':
+      case 'empty':
+        qty = e.type === 'count' ? amount : 0
+        guessed = 0
+        break
+      case 'purchase': {
+        const before: number = (qty ?? 0) - due
+        guessed = before > 0 ? guessed + due : 0
+        qty = before + amount
+        break
+      }
+      case 'use':
+        if (qty === null) continue
+        guessed += Math.max(0, due - amount)
+        qty = Math.max(0, qty - Math.max(due, amount))
+        break
+      case 'discard':
+        if (qty === null) continue
+        guessed += due
+        qty = Math.max(0, qty - due - amount)
+        break
+      default:
+        continue
+    }
+    clock = ms
+  }
+  if (qty === null) return { qty: null, guessed: 0 }
+  const tail = Math.min(qty, rate * Math.max(0, (nowMs - clock) / DAY))
+  return { qty: qty - tail, guessed: qty > 0 ? guessed + tail : 0 }
+}
+
 export function forecastItem(item: ForecastItem, events: InventoryEvent[], ctx: ForecastContext): Forecast {
   const pack = item.packageQty > 0 ? item.packageQty : 1
   const mine = events.filter((e) => e.itemId === item.id)
@@ -252,9 +299,9 @@ export function forecastItem(item: ForecastItem, events: InventoryEvent[], ctx: 
   let estimate: number | null = null
   let isEstimate = false
   if (stock.qty !== null) {
-    const decay = rate * (daysSinceUpdate ?? 0)
-    estimate = Math.max(0, stock.qty - decay)
-    isEstimate = stock.qty > 0 && decay > pack * 0.05
+    const walked = walkEstimate(mine, rate, ctx.nowMs)
+    estimate = walked.qty
+    isEstimate = walked.guessed > pack * 0.05
   }
 
   // Status from the estimate. A guess reaching zero says "probably out" (low), never "out":

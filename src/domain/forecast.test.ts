@@ -101,6 +101,34 @@ describe('estimates between updates', () => {
     expect(f.reason).toMatch(/probably out|before the trip|Running low/i)
   })
 
+  it('remembers what was used before a purchase', () => {
+    // 2 L counted 4 days ago, 2 L bought 2 days ago, at about 667 mL a day: roughly 1.3 L left, not 2.7 L.
+    const f = forecastItem(milk, [ev('count', 2000, 4), ev('purchase', 2000, 2)], ctx)
+    expect(f.estimate).toBeGreaterThan(1200)
+    expect(f.estimate).toBeLessThan(1450)
+    expect(f.isEstimate).toBe(true)
+  })
+
+  it('starts fresh from a purchase when the old stock was surely gone', () => {
+    const f = forecastItem(milk, [ev('count', 2000, 20), ev('purchase', 2000, 0.01)], ctx)
+    expect(f.estimate).toBeGreaterThan(1980)
+    expect(f.isEstimate).toBe(false)
+  })
+
+  it('counts a logged "used" as at least what the rate says went', () => {
+    // A small "used" doesn't slow the countdown...
+    const small = forecastItem(milk, [ev('count', 2000, 1.5), ev('use', 100, 1)], ctx)
+    expect(small.estimate).toBeCloseTo(2000 - small.rate * 1.5, -1)
+    // ...and a big one counts in full.
+    const big = forecastItem(milk, [ev('count', 2000, 1), ev('use', 1500, 0.5)], ctx)
+    expect(big.estimate).toBeCloseTo(2000 - 1500 - big.rate * 0.5, -1)
+  })
+
+  it('takes a discard on top of normal use', () => {
+    const f = forecastItem(milk, [ev('count', 2000, 1), ev('discard', 500, 0.5)], ctx)
+    expect(f.estimate).toBeCloseTo(2000 - f.rate - 500, -1)
+  })
+
   it('treats a logged "all gone" as out', () => {
     expect(forecastItem(milk, [ev('count', 2000, 3), ev('empty', null, 0.1)], ctx).status).toBe('out')
   })
