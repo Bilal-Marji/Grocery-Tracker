@@ -3,6 +3,7 @@ import { House, ListChecks, Refrigerator, Users } from 'lucide-react'
 import type { Client } from './lib/supabase'
 import type { HouseholdData } from './data/useHouseholdData'
 import type { Item } from './data/model'
+import { savePackages } from './data/packages'
 import type { Membership } from './household/api'
 import type { MembersState } from './household/useMembers'
 import { HouseholdScreen } from './household/HouseholdScreen'
@@ -168,6 +169,11 @@ export function MainTabs({
         onClose={() => setFormItem(null)}
         onAddStore={data.addStore}
         peopleCount={membership.peopleCount}
+        onSavePackages={async (desired) => {
+          if (formItem === 'new' || formItem === null) return
+          // Realtime on package_size refreshes the item afterwards.
+          await savePackages(client, membership.householdId, formItem.id, formItem.pkgs, desired).catch(() => undefined)
+        }}
         onSave={async (value) => {
           if (formItem === 'new' || formItem === null) {
             const ok = await data.addItems([value])
