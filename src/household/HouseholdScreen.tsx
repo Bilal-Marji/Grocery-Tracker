@@ -1,15 +1,16 @@
-import { useState, type FormEvent } from 'react'
-import { LogOut, UserPlus } from 'lucide-react'
+import { useState } from 'react'
+import { LogOut, Share, UserPlus } from 'lucide-react'
 import type { Client } from '../lib/supabase'
 import { friendlyError } from '../lib/errors'
 import { WEEKDAY_NAMES } from '../domain/schedule'
 import { Button } from '../ui/ios/Button'
 import { InlineError } from '../ui/ios/Feedback'
 import { Avatar, IconTile } from '../ui/ios/IconTile'
-import { Cell, InsetGroup, SwitchCell, TextFieldCell } from '../ui/ios/List'
+import { Cell, InsetGroup, SwitchCell } from '../ui/ios/List'
 import { playSound, setSoundsEnabled, soundsEnabled } from '../lib/sound'
 import { LargeTitleScreen } from '../ui/ios/Screen'
-import { cancelInvite, inviteMember, type Membership } from './api'
+import { createInviteCode, revokeInviteCode, type Membership } from './api'
+import { inviteLink } from './inviteLink'
 import type { MembersState } from './useMembers'
 
 export function HouseholdScreen({
@@ -25,8 +26,22 @@ export function HouseholdScreen({
   members: MembersState
   onSignOut: () => void
 }) {
-  const isOwner = membership.role === 'owner'
-  const [inviting, setInviting] = useState(false)
+  const [inviteBusy, setInviteBusy] = useState(false)
+  const [inviteError, setInviteError] = useState<string | null>(null)
+
+  async function invite() {
+    setInviteBusy(true)
+    setInviteError(null)
+    try {
+      const code = await createInviteCode(client, membership.householdId)
+      await members.reload()
+      await shareInvite(code, membership.householdName)
+    } catch (err) {
+      setInviteError(friendlyError(err))
+    } finally {
+      setInviteBusy(false)
+    }
+  }
 
   return (
     <LargeTitleScreen title="Household" bottomInset>
@@ -38,11 +53,7 @@ export function HouseholdScreen({
 
       <InsetGroup
         header="Members"
-        footer={
-          isOwner
-            ? 'No email gets sent. Make their login in Supabase first, invite that same email here, and they tap Join when they sign in.'
-            : undefined
-        }
+        footer="Invite codes work for 7 days and anyone with one can join, so share them only with your household."
       >
         {(members.members ?? []).map((m) => (
           <Cell
@@ -52,50 +63,42 @@ export function HouseholdScreen({
             detail={m.role === 'owner' ? 'Owner' : 'Member'}
           />
         ))}
-        {members.invites.map((email) => (
+        {members.invites.map((inv) => (
           <Cell
-            key={email}
-            leading={<IconTile icon={UserPlus} color="gray" size={32} />}
-            title={<span data-selectable>{email}</span>}
-            subtitle="Invited, waiting to join"
+            key={inv.code}
+            leading={<IconTile icon={Share} color="gray" size={32} />}
+            title={
+              <button
+                type="button"
+                className="font-mono tracking-wider"
+                onClick={() => void shareInvite(inv.code, membership.householdName).catch(() => undefined)}
+              >
+                {inv.code}
+              </button>
+            }
+            subtitle={`Invite code, expires ${new Date(inv.expiresAt).toLocaleDateString()}`}
             trailing={
               <Button
                 variant="destructive"
                 onClick={() =>
-                  void cancelInvite(client, membership.householdId, email)
+                  void revokeInviteCode(client, inv.code)
                     .then(members.reload)
-                    .catch(() => undefined)
+                    .catch((err: unknown) => setInviteError(friendlyError(err)))
                 }
               >
-                Cancel
+                Revoke
               </Button>
             }
           />
         ))}
-        {isOwner && !inviting && (
-          <Cell
-            leading={<IconTile icon={UserPlus} color="green" size={32} />}
-            title="Invite Someone"
-            tone="tint"
-            onClick={() => setInviting(true)}
-          />
-        )}
-      </InsetGroup>
-      <InlineError message={members.error} />
-
-      {isOwner && inviting && (
-        <InviteForm
-          client={client}
-          householdId={membership.householdId}
-          userId={userId}
-          onDone={() => {
-            setInviting(false)
-            void members.reload()
-          }}
-          onCancel={() => setInviting(false)}
+        <Cell
+          leading={<IconTile icon={UserPlus} color="green" size={32} />}
+          title={inviteBusy ? 'Making a Code…' : 'Invite Someone'}
+          tone="tint"
+          onClick={inviteBusy ? undefined : () => void invite()}
         />
-      )}
-
+      </InsetGroup>
+      <InlineError message={members.error ?? inviteError} />
       <SoundsGroup />
 
       <InsetGroup>
@@ -131,63 +134,18 @@ function SoundsGroup() {
   )
 }
 
-function InviteForm({
-  client,
-  householdId,
-  userId,
-  onDone,
-  onCancel,
-}: {
-  client: Client
-  householdId: string
-  userId: string
-  onDone: () => void
-  onCancel: () => void
-}) {
-  const [email, setEmail] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    setError(null)
+/** Opens the share sheet with the code and link; falls back to copying them. */
+async function shareInvite(code: string, householdName: string): Promise<void> {
+  const url = inviteLink(code)
+  const text = `Join ${householdName} on our grocery list. Code: ${code}`
+  if (typeof navigator.share === 'function') {
     try {
-      await inviteMember(client, householdId, email, userId)
-      playSound('success')
-      onDone()
+      await navigator.share({ title: `Join ${householdName}`, text, url })
+      return
     } catch (err) {
-      setError(friendlyError(err))
-      setBusy(false)
+      if (err instanceof DOMException && err.name === 'AbortError') return
     }
   }
-
-  return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-8">
-      <InsetGroup header="Invite someone">
-        <TextFieldCell
-          label="Email"
-          type="email"
-          inputMode="email"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          placeholder="their@email.com"
-          autoFocus
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-      </InsetGroup>
-      <InlineError message={error} />
-      <div className="flex flex-col gap-2">
-        <Button type="submit" busy={busy} busyLabel="Inviting…">
-          Invite
-        </Button>
-        <Button variant="plain" onClick={onCancel}>
-          Not Now
-        </Button>
-      </div>
-    </form>
-  )
+  await navigator.clipboard.writeText(`${text}\n${url}`)
+  window.alert(`Copied the invite link:\n${url}`)
 }

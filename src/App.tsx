@@ -6,6 +6,7 @@ import { LoginScreen } from './auth/LoginScreen'
 import { useHouseholdData } from './data/useHouseholdData'
 import { fetchMembership, type Membership } from './household/api'
 import { HouseholdSetup } from './household/HouseholdSetup'
+import { rememberInviteFromPath } from './household/inviteLink'
 import { useMembers } from './household/useMembers'
 import { MainTabs } from './MainTabs'
 import { Button } from './ui/ios/Button'
@@ -25,7 +26,10 @@ export default function App() {
 function AuthGate({ client }: { client: Client }) {
   const session = useSession(client)
   if (session === undefined) return <LaunchScreen />
-  if (session === null) return <LoginScreen client={client} />
+  if (session === null) {
+    rememberInviteFromPath()
+    return <LoginScreen client={client} />
+  }
   return <HouseholdGate key={session.user.id} client={client} userId={session.user.id} />
 }
 

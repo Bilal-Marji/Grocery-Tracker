@@ -6,56 +6,73 @@ import { WEEKDAY_NAMES } from '../domain/schedule'
 import { Button } from '../ui/ios/Button'
 import { InlineError } from '../ui/ios/Feedback'
 import { Avatar } from '../ui/ios/IconTile'
-import { InsetGroup, PickerCell, StepperCell, TextFieldCell } from '../ui/ios/List'
-import { LargeTitleScreen, LaunchScreen } from '../ui/ios/Screen'
-import { acceptInvite, createHousehold, fetchPendingInvites, type PendingInvite } from './api'
+import { Cell, InsetGroup, PickerCell, StepperCell, TextFieldCell } from '../ui/ios/List'
+import { LargeTitleScreen } from '../ui/ios/Screen'
+import { createHousehold, joinWithCode, previewInvite, type InvitePreview } from './api'
+import { clearPendingInvite, isValidCode, normalizeCode, pendingInviteCode } from './inviteLink'
 
-/** Shown after sign-in when the person is not in a household yet: join an invite, or create one. */
+/** Shown after sign-in when the person is not in a household yet: join with a code, or create one. */
 export function HouseholdSetup({ client, onDone, onSignOut }: { client: Client; onDone: () => void; onSignOut: () => void }) {
-  const [invites, setInvites] = useState<PendingInvite[] | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const [initialCode] = useState(() => pendingInviteCode() ?? '')
+  const [mode, setMode] = useState<'join' | 'create'>(initialCode ? 'join' : 'create')
 
-  useEffect(() => {
-    fetchPendingInvites(client)
-      .then(setInvites)
-      .catch((e: unknown) => {
-        setInvites([])
-        setLoadError(friendlyError(e))
-      })
-  }, [client])
-
-  if (invites === null) return <LaunchScreen />
-
-  const invite = invites[0]
   const signOut = (
     <Button variant="plain" onClick={onSignOut}>
       Sign Out
     </Button>
   )
-  return invite ? (
-    <LargeTitleScreen title="You're Invited" trailing={signOut}>
-      <JoinForm client={client} invite={invite} onDone={onDone} />
+  const done = () => {
+    clearPendingInvite()
+    onDone()
+  }
+  return mode === 'join' ? (
+    <LargeTitleScreen title="Join a Household" trailing={signOut}>
+      <JoinForm client={client} initialCode={initialCode} onDone={done} />
+      <Button variant="plain" onClick={() => setMode('create')}>
+        Create a Household Instead
+      </Button>
     </LargeTitleScreen>
   ) : (
     <LargeTitleScreen title="Welcome Home" subtitle="Let's set up your household. Takes ten seconds." trailing={signOut}>
-      <InlineError message={loadError} />
-      <CreateForm client={client} onDone={onDone} />
+      <CreateForm client={client} onDone={done} />
+      <InsetGroup header="Got an invite?">
+        <Cell title="Join with a Code" tone="tint" onClick={() => setMode('join')} />
+      </InsetGroup>
     </LargeTitleScreen>
   )
 }
 
-function JoinForm({ client, invite, onDone }: { client: Client; invite: PendingInvite; onDone: () => void }) {
+function JoinForm({ client, initialCode, onDone }: { client: Client; initialCode: string; onDone: () => void }) {
+  const [code, setCode] = useState(initialCode)
+  const [preview, setPreview] = useState<InvitePreview | null | undefined>(undefined)
   const [displayName, setDisplayName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const inviter = invite.invitedByName ?? 'Someone'
+  const normalized = normalizeCode(code)
+  const complete = isValidCode(normalized)
+
+  useEffect(() => {
+    if (!complete) {
+      setPreview(undefined)
+      return
+    }
+    let live = true
+    previewInvite(client, normalized)
+      .then((p) => live && setPreview(p))
+      .catch(() => live && setPreview(null))
+    return () => {
+      live = false
+    }
+  }, [client, normalized, complete])
+
+  const inviter = preview?.invitedByName ?? 'Someone'
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
     setError(null)
     try {
-      await acceptInvite(client, invite.householdId, displayName.trim())
+      await joinWithCode(client, normalized, displayName.trim())
       playSound('success')
       onDone()
     } catch (err) {
@@ -66,13 +83,31 @@ function JoinForm({ client, invite, onDone }: { client: Client; invite: PendingI
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-8">
-      <div className="flex items-center gap-3 rounded-group bg-surface px-4 py-4">
-        <Avatar name={inviter} seed={inviter} size={44} />
-        <p>
-          <strong className="font-semibold">{inviter}</strong> wants you in <strong className="font-semibold">{invite.householdName}</strong>.
-          Join to share one grocery list.
-        </p>
-      </div>
+      <InsetGroup
+        header="Invite code"
+        footer={complete && preview === null ? 'That code is not valid or has expired. Ask for a new one.' : 'Eight letters and numbers, from the invite link.'}
+      >
+        <TextFieldCell
+          label="Code"
+          autoCapitalize="characters"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder="ABCD2345"
+          required
+          maxLength={12}
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+        />
+      </InsetGroup>
+      {preview && (
+        <div className="flex items-center gap-3 rounded-group bg-surface px-4 py-4">
+          <Avatar name={inviter} seed={inviter} size={44} />
+          <p>
+            <strong className="font-semibold">{inviter}</strong> invited you to{' '}
+            <strong className="font-semibold">{preview.householdName}</strong>. Join to share one grocery list.
+          </p>
+        </div>
+      )}
       <InsetGroup header="About you" footer="This is how you'll show up to everyone else at home.">
         <TextFieldCell
           label="Your Name"
@@ -85,13 +120,12 @@ function JoinForm({ client, invite, onDone }: { client: Client; invite: PendingI
         />
       </InsetGroup>
       <InlineError message={error} />
-      <Button type="submit" busy={busy} busyLabel="Joining…">
-        Join {invite.householdName}
+      <Button type="submit" busy={busy} busyLabel="Joining…" disabled={!preview}>
+        {preview ? `Join ${preview.householdName}` : 'Join'}
       </Button>
     </form>
   )
 }
-
 function CreateForm({ client, onDone }: { client: Client; onDone: () => void }) {
   const [name, setName] = useState('Home')
   const [displayName, setDisplayName] = useState('')
