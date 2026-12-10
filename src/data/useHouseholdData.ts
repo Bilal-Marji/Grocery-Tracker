@@ -168,6 +168,10 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
       ])
       setError(null)
       setReady(true)
+      setPendingCount(pending.length)
+      if (pending.length > 0) {
+        void outbox.flush(client, outbox.defaultStorage(), householdId).then(() => setPendingCount(outbox.list(outbox.defaultStorage(), householdId).length))
+      }
     } catch (e) {
       if (seq === loadSeq.current) {
         setError(friendlyError(e))
