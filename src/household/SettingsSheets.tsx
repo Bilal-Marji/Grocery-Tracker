@@ -243,7 +243,7 @@ function PasswordForm({ client, onClose }: { client: Client; onClose: () => void
   }, onClose)
   return (
     <form onSubmit={submit} className="flex flex-col gap-6">
-      <InsetGroup footer={`At least ${MIN_PASSWORD_LENGTH} characters.`}>
+      <InsetGroup footer={`At least ${MIN_PASSWORD_LENGTH} characters, with letters and numbers.`}>
         <TextFieldCell
           label="New"
           type="password"

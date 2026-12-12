@@ -13,7 +13,7 @@ export function friendlyError(error: unknown): string {
   if (/store_household_name_uq/i.test(message)) return 'That store is already on your list.'
   if (/user already registered/i.test(message)) return 'That email already has an account. Try signing in, or reset the password.'
   if (/signups not allowed|signup is disabled/i.test(message)) return "New accounts aren't open yet. Try again soon."
-  if (/password should contain|weak password/i.test(message)) return 'Use a password with both letters and numbers, at least 10 characters.'
+  if (/password should contain|weak password/i.test(message)) return 'Use a password with both letters and numbers, at least 8 characters.'
   if (/token has expired|otp.*(expired|invalid)|invalid.*otp/i.test(message)) return 'That code is wrong or has expired. Send another one.'
   if (/they now own a household/i.test(message)) return 'They now own a household with other people in it, so they need to hand it over before they can join.'
   if (/hand over ownership/i.test(message)) return 'You own a household with other people in it. Make someone else the owner first.'
