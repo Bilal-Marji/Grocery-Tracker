@@ -229,6 +229,7 @@ export function MainTabs({
           if (formItem === 'new' || formItem === null) {
             const ok = await data.addItems([value])
             if (ok) showToast(`${value.name} added`)
+            return ok
           } else {
             await data.updateItem(formItem, value)
           }

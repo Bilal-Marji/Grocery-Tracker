@@ -68,7 +68,8 @@ export function ItemFormSheet({
   item: Item | null
   stores: Store[]
   onClose: () => void
-  onSave: (value: NewItem) => Promise<unknown>
+  // Resolve to false when the save failed: the form then stays open with what was typed.
+  onSave: (value: NewItem) => Promise<boolean | void>
   onAddStore: (name: string) => Promise<Store | null>
   peopleCount: number
 }) {
@@ -93,7 +94,7 @@ export function ItemFormSheet({
     if (!d.name.trim()) return setError('Give it a name first.')
     if (!Number.isFinite(qty) || qty <= 0) return setError('The package amount needs to be a number above zero.')
     setBusy(true)
-    await onSave({
+    const saved = await onSave({
       name: d.name,
       brand: d.brand || null,
       storeId: d.storeId || null,
@@ -108,6 +109,10 @@ export function ItemFormSheet({
       packageQty: qty,
       initial: d.initial,
     })
+    if (saved === false) {
+      setBusy(false)
+      return setError("Couldn't save that. What you typed is still here, so try again.")
+    }
     if (item && onSavePackages) {
       const main = { id: item.pkg?.id, label: d.packageLabel || 'Pack', qty, isDefault: true }
       const extras = d.extras.filter((x) => Number(x.qty) > 0).map((x) => ({ id: x.id, label: x.label, qty: Number(x.qty), isDefault: false }))
