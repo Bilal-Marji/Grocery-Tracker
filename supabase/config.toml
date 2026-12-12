@@ -174,7 +174,7 @@ enable_refresh_token_rotation = true
 # Requires enable_refresh_token_rotation = true.
 refresh_token_reuse_interval = 10
 # Allow/disallow new user signups to your project.
-# Invite-only household app: accounts are created by the owner in the dashboard.
+# Public sign-up: anyone can make an account and run their own household.
 enable_signup = true
 # Allow/disallow anonymous sign-ins to your project.
 enable_anonymous_sign_ins = false
@@ -199,6 +199,8 @@ password_requirements = "letters_digits"
 [auth.rate_limit]
 # Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
 # Gmail sends about 500 a day, so stay under that (this is for the whole project, not per person).
+# Set by hand in the dashboard (Authentication > Rate Limits): config push only sends this when
+# [auth.email.smtp] is in this file, and the SMTP settings live in the dashboard instead.
 email_sent = 20
 # Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
 sms_sent = 30
@@ -234,6 +236,7 @@ max_frequency = "60s"
 # Number of characters used in the email OTP.
 otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
+# The email templates say "10 minutes": change them too if this changes.
 otp_expiry = 600
 
 # Use a production-ready SMTP server

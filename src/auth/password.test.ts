@@ -5,7 +5,8 @@ describe('passwordProblem', () => {
   it('accepts letters and numbers at the minimum length', () => {
     expect(MIN_PASSWORD).toBe(8)
     expect(passwordProblem('apple123')).toBeNull()
-    expect(passwordProblem('Kq7-mXp2-Lw9z')).toBeNull()
+    expect(passwordProblem('Kq7m-Xp2L-w9zR')).toBeNull()
+    expect(passwordProblem('bezqyk-7mofka-xudGoq')).toBeNull()
   })
 
   it('refuses a short password', () => {

@@ -249,6 +249,7 @@ function PasswordForm({ client, onClose }: { client: Client; onClose: () => void
           type="password"
           autoComplete="new-password"
           minLength={MIN_PASSWORD_LENGTH}
+          maxLength={72}
           required
           autoFocus
           value={password}

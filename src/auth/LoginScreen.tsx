@@ -8,7 +8,6 @@ import { MIN_PASSWORD, passwordProblem } from './password'
 
 type Mode = 'signin' | 'signup' | 'verify' | 'forgot' | 'reset'
 
-
 // Sign in, create an account, confirm it with the emailed code, or reset a forgotten password.
 // Codes (not links) keep everything inside the installed app: on iPhone a link opens Safari instead.
 // The autocomplete hints let iCloud Keychain fill and save passwords with Face ID.
@@ -157,6 +156,7 @@ export function LoginScreen({ client }: { client: Client }) {
               placeholder="Required"
               required
               minLength={mode === 'signin' ? undefined : MIN_PASSWORD}
+              maxLength={72}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
