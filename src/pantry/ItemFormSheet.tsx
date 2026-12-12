@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Item, Store } from '../data/model'
 import type { NewItem } from '../data/useHouseholdData'
 import type { PackageDraft } from '../data/packages'
@@ -68,7 +68,8 @@ export function ItemFormSheet({
   item: Item | null
   stores: Store[]
   onClose: () => void
-  onSave: (value: NewItem) => Promise<unknown>
+  /** Resolves to a message when saving failed: the form stays open, keeps what was typed and shows it. */
+  onSave: (value: NewItem) => Promise<string | null | void>
   onAddStore: (name: string) => Promise<Store | null>
   peopleCount: number
 }) {
@@ -76,6 +77,7 @@ export function ItemFormSheet({
   const [newStore, setNewStore] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const errorRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (open) {
@@ -86,14 +88,20 @@ export function ItemFormSheet({
     }
   }, [open, item])
 
+  // Errors show at the top of the form; bring them into view even if the form was scrolled down.
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [error])
+
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setD((prev) => ({ ...prev, [key]: value }))
 
   async function save() {
     const qty = Number(d.packageQty)
     if (!d.name.trim()) return setError('Give it a name first.')
     if (!Number.isFinite(qty) || qty <= 0) return setError('The package amount needs to be a number above zero.')
+    setError(null)
     setBusy(true)
-    await onSave({
+    const failed = await onSave({
       name: d.name,
       brand: d.brand || null,
       storeId: d.storeId || null,
@@ -108,6 +116,10 @@ export function ItemFormSheet({
       packageQty: qty,
       initial: d.initial,
     })
+    if (failed) {
+      setBusy(false)
+      return setError(failed)
+    }
     if (item && onSavePackages) {
       const main = { id: item.pkg?.id, label: d.packageLabel || 'Pack', qty, isDefault: true }
       const extras = d.extras.filter((x) => Number(x.qty) > 0).map((x) => ({ id: x.id, label: x.label, qty: Number(x.qty), isDefault: false }))
@@ -140,6 +152,11 @@ export function ItemFormSheet({
         </Button>
       }
     >
+      {error && (
+        <div ref={errorRef} className="pt-5">
+          <InlineError message={error} />
+        </div>
+      )}
       <InsetGroup>
         <TextFieldCell label="Name" placeholder="e.g. Greek yogurt" value={d.name} onChange={(e) => set('name', e.target.value)} maxLength={60} autoFocus={!item} />
         <TextFieldCell label="Brand" placeholder="Any brand" value={d.brand} onChange={(e) => set('brand', e.target.value)} maxLength={60} />
@@ -283,7 +300,6 @@ export function ItemFormSheet({
           </div>
         </InsetGroup>
       )}
-      <InlineError message={error} />
     </Sheet>
   )
 }

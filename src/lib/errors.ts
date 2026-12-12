@@ -28,5 +28,6 @@ export function friendlyError(error: unknown): string {
   if (/unknown time zone/i.test(message)) return "That time zone isn't one we recognise."
   if (/duplicate key/i.test(message)) return 'That already exists.'
   if (/row-level security|permission denied/i.test(message)) return "You don't have permission to do that."
-  return message
+  // Some failures (like an empty 502 from a proxy) carry no text: never hand back an empty message.
+  return message.trim() || "Something went wrong on our side. Try again in a moment."
 }

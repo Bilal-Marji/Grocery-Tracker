@@ -60,8 +60,10 @@ export interface HouseholdData {
   storeById: Map<string, Store>
   logEvent: (itemId: string, type: EventType, qtyBase?: number | null, options?: LogOptions) => Promise<string | null>
   undoEvent: (event: InventoryEvent) => Promise<void>
-  addItems: (items: NewItem[]) => Promise<boolean>
-  updateItem: (item: Item, patch: ItemPatch) => Promise<void>
+  /** Resolves to null when saved, or to a friendly message saying what went wrong. */
+  addItems: (items: NewItem[]) => Promise<string | null>
+  /** Resolves to null when saved, or to a friendly message saying what went wrong. */
+  updateItem: (item: Item, patch: ItemPatch) => Promise<string | null>
   archiveItem: (itemId: string) => Promise<void>
   setOverride: (itemId: string, action: OverrideAction, qtyPackages?: number | null) => Promise<void>
   clearOverride: (itemId: string) => Promise<void>
@@ -217,19 +219,23 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
     }
   }, [client, householdId, load])
 
-  const run = useCallback(
-    async (work: () => Promise<void>): Promise<boolean> => {
+  // A failed write shows its error and reloads the server copy. The message is also handed back,
+  // because the reload clears the banner and a sheet may be covering it.
+  const attempt = useCallback(
+    async (work: () => Promise<void>): Promise<string | null> => {
       try {
         await work()
-        return true
+        return null
       } catch (e) {
-        setError(friendlyError(e))
+        const message = friendlyError(e)
+        setError(message)
         void load()
-        return false
+        return message
       }
     },
     [load],
   )
+  const run = useCallback(async (work: () => Promise<void>) => (await attempt(work)) === null, [attempt])
 
   // Queue first, show it, then try to send; offline rows stay queued (and visible) until a flush lands them.
   const sendQueued = useCallback(
@@ -289,7 +295,7 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
 
   const addItems = useCallback(
     async (newItems: NewItem[]) =>
-      run(async () => {
+      attempt(async () => {
         const now = new Date().toISOString()
         const rows = newItems.map((n) => ({ id: crypto.randomUUID(), n }))
         const itemsRes = await client.from('item').insert(
@@ -326,12 +332,12 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
         }
         await load()
       }),
-    [client, householdId, load, run],
+    [client, householdId, load, attempt],
   )
 
   const updateItem = useCallback(
-    async (item: Item, patch: ItemPatch) => {
-      await run(async () => {
+    async (item: Item, patch: ItemPatch) =>
+      attempt(async () => {
         const row: Record<string, unknown> = {}
         if (patch.name !== undefined) row.name = patch.name.trim()
         if (patch.brand !== undefined) row.brand = patch.brand?.trim() || null
@@ -357,9 +363,8 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
           if (error) throw error
         }
         await load()
-      })
-    },
-    [client, householdId, load, run],
+      }),
+    [client, householdId, load, attempt],
   )
 
   const archiveItem = useCallback(

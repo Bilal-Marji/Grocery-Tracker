@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { NewItem } from '../data/useHouseholdData'
 import { describeDays, LASTS_CHOICES, smartDaysPerPackage } from '../domain/priors'
 import { STAPLES, type StapleTemplate } from '../domain/staples'
 import { Button } from '../ui/ios/Button'
 import { CheckCircle, Segmented } from '../ui/ios/Controls'
+import { InlineError } from '../ui/ios/Feedback'
 import { InsetGroup, PickerCell } from '../ui/ios/List'
 import { Sheet } from '../ui/ios/Sheet'
 import { playSound } from '../lib/sound'
@@ -25,7 +26,7 @@ export function StaplesSheet({
 }: {
   open: boolean
   onClose: () => void
-  onAdd: (items: NewItem[]) => Promise<boolean>
+  onAdd: (items: NewItem[]) => Promise<string | null>
   peopleCount: number
 }) {
   const [step, setStep] = useState<Step>('pick')
@@ -34,13 +35,20 @@ export function StaplesSheet({
   /** Days one package lasts, per staple; missing = smart guess. */
   const [lasts, setLasts] = useState<Record<string, number>>({})
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const errorRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (open) {
       setStep('pick')
       setBusy(false)
+      setError(null)
     }
   }, [open])
+
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [error])
 
   const groups = [...new Set(STAPLES.map((s) => s.group))]
   const chosen = STAPLES.filter((s) => picked.has(s.key))
@@ -55,10 +63,11 @@ export function StaplesSheet({
     })
 
   async function finish(useSmart: boolean) {
+    setError(null)
     setBusy(true)
-    const ok = await onAdd(chosen.map((s) => toNewItem(s, initial[s.key] ?? 'have', useSmart ? null : (lasts[s.key] ?? null))))
+    const failed = await onAdd(chosen.map((s) => toNewItem(s, initial[s.key] ?? 'have', useSmart ? null : (lasts[s.key] ?? null))))
     setBusy(false)
-    if (!ok) return // the pantry screen shows what went wrong
+    if (failed) return setError(failed)
     playSound('success')
     onClose()
   }
@@ -81,6 +90,11 @@ export function StaplesSheet({
         )
       }
     >
+      {error && (
+        <div ref={errorRef} className="pt-5">
+          <InlineError message={error} />
+        </div>
+      )}
       {step === 'pick' && (
         <>
           <p className="-mb-4 px-1 text-subhead text-label-2">Tick the things you buy most weeks. You can add anything else later.</p>

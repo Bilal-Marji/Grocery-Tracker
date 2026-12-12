@@ -174,16 +174,18 @@ function useFakeData(empty: boolean): HouseholdData {
         if (x.initial === 'out') push(x.id, 'empty', null)
         if (x.initial === 'low') push(x.id, 'low', null)
       }
-      return true
+      return null
     },
-    updateItem: async (item, patch) =>
+    updateItem: async (item, patch) => {
       setItems((prev) =>
         prev.map((i) =>
           i.id === item.id
             ? { ...i, ...patch, brand: patch.brand ?? i.brand, pkg: { id: i.pkg?.id ?? 'p', label: patch.packageLabel ?? i.pkg?.label ?? 'Pack', qty: patch.packageQty ?? i.pkg?.qty ?? 1 } }
             : i,
         ),
-      ),
+      )
+      return null
+    },
     archiveItem: async (id) => setItems((prev) => prev.map((i) => (i.id === id ? { ...i, archived: true } : i))),
     setOverride: async (itemId, action, qtyPackages = null) =>
       setOverrides((prev) => [...prev.filter((o) => o.itemId !== itemId), { itemId, action, qtyPackages }]),
