@@ -21,7 +21,7 @@ export function friendlyError(error: unknown): string {
   if (/join request not found/i.test(message)) return 'That request is gone. Someone may have answered it already.'
   if (/admins can only remove regular members/i.test(message)) return 'Admins can remove regular members only. Ask the owner.'
   if (/only the owner/i.test(message)) return 'Only the owner can do that.'
-  if (/rate limit exceeded/i.test(message)) return "Whoa, that's a lot at once. Give it a minute and try again."
+  if (/rate limit (exceeded|reached)/i.test(message)) return "Whoa, that's a lot at once. Give it a minute and try again."
   const cap = /household limit reached: (.+)/i.exec(message)
   if (cap) return `Your household has reached its limit (${cap[1]}).`
   if (/at most 150 purchases/i.test(message)) return 'That trip has more than 150 items. Finish it in two goes.'

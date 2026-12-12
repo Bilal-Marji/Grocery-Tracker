@@ -259,6 +259,7 @@ function PasswordForm({ client, onClose }: { client: Client; onClose: () => void
           label="Confirm"
           type="password"
           autoComplete="new-password"
+          maxLength={72}
           required
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
