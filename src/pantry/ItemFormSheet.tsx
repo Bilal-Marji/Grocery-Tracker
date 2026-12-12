@@ -99,6 +99,7 @@ export function ItemFormSheet({
     const qty = Number(d.packageQty)
     if (!d.name.trim()) return setError('Give it a name first.')
     if (!Number.isFinite(qty) || qty <= 0) return setError('The package amount needs to be a number above zero.')
+    setError(null)
     setBusy(true)
     const failed = await onSave({
       name: d.name,
