@@ -4,10 +4,9 @@ import { friendlyError } from '../lib/errors'
 import { Button } from '../ui/ios/Button'
 import { InlineError } from '../ui/ios/Feedback'
 import { InsetGroup, TextFieldCell } from '../ui/ios/List'
+import { MIN_PASSWORD, passwordProblem } from './password'
 
 type Mode = 'signin' | 'signup' | 'verify' | 'forgot' | 'reset'
-
-const MIN_PASSWORD = 10
 
 // Sign in, create an account, confirm it with the emailed code, or reset a forgotten password.
 // Codes (not links) keep everything inside the installed app: on iPhone a link opens Safari instead.
@@ -48,7 +47,8 @@ export function LoginScreen({ client }: { client: Client }) {
         const { error } = await client.auth.signInWithPassword({ email: addr, password })
         if (error) throw error
       } else if (mode === 'signup') {
-        if (password.length < MIN_PASSWORD) throw new Error(`Use at least ${MIN_PASSWORD} characters for your password.`)
+        const problem = passwordProblem(password)
+        if (problem) throw new Error(problem)
         const { data, error } = await client.auth.signUp({ email: addr, password })
         if (error) throw error
         // With email checks on there is no session yet: the code is in their inbox.
@@ -65,7 +65,8 @@ export function LoginScreen({ client }: { client: Client }) {
         go('reset')
         setNote(`If ${addr} has an account, a code is on its way.`)
       } else {
-        if (password.length < MIN_PASSWORD) throw new Error(`Use at least ${MIN_PASSWORD} characters for your password.`)
+        const problem = passwordProblem(password)
+        if (problem) throw new Error(problem)
         const { error } = await client.auth.verifyOtp({ email: addr, token: code.trim(), type: 'recovery' })
         if (error) throw error
         const { error: updateError } = await client.auth.updateUser({ password })
@@ -155,6 +156,7 @@ export function LoginScreen({ client }: { client: Client }) {
               placeholder="Required"
               required
               minLength={mode === 'signin' ? undefined : MIN_PASSWORD}
+              maxLength={72}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />

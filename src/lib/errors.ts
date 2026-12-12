@@ -13,7 +13,7 @@ export function friendlyError(error: unknown): string {
   if (/store_household_name_uq/i.test(message)) return 'That store is already on your list.'
   if (/user already registered/i.test(message)) return 'That email already has an account. Try signing in, or reset the password.'
   if (/signups not allowed|signup is disabled/i.test(message)) return "New accounts aren't open yet. Try again soon."
-  if (/password should contain|weak password/i.test(message)) return 'Use a password with both letters and numbers, at least 10 characters.'
+  if (/password should contain|weak password/i.test(message)) return 'Use a password with both letters and numbers, at least 8 characters.'
   if (/token has expired|otp.*(expired|invalid)|invalid.*otp/i.test(message)) return 'That code is wrong or has expired. Send another one.'
   if (/they now own a household/i.test(message)) return 'They now own a household with other people in it, so they need to hand it over before they can join.'
   if (/hand over ownership/i.test(message)) return 'You own a household with other people in it. Make someone else the owner first.'
@@ -21,7 +21,7 @@ export function friendlyError(error: unknown): string {
   if (/join request not found/i.test(message)) return 'That request is gone. Someone may have answered it already.'
   if (/admins can only remove regular members/i.test(message)) return 'Admins can remove regular members only. Ask the owner.'
   if (/only the owner/i.test(message)) return 'Only the owner can do that.'
-  if (/rate limit exceeded/i.test(message)) return "Whoa, that's a lot at once. Give it a minute and try again."
+  if (/rate limit (exceeded|reached)/i.test(message)) return "Whoa, that's a lot at once. Give it a minute and try again."
   const cap = /household limit reached: (.+)/i.exec(message)
   if (cap) return `Your household has reached its limit (${cap[1]}).`
   if (/at most 150 purchases/i.test(message)) return 'That trip has more than 150 items. Finish it in two goes.'

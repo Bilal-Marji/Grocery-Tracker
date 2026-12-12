@@ -243,12 +243,13 @@ function PasswordForm({ client, onClose }: { client: Client; onClose: () => void
   }, onClose)
   return (
     <form onSubmit={submit} className="flex flex-col gap-6">
-      <InsetGroup footer={`At least ${MIN_PASSWORD_LENGTH} characters.`}>
+      <InsetGroup footer={`At least ${MIN_PASSWORD_LENGTH} characters, with letters and numbers.`}>
         <TextFieldCell
           label="New"
           type="password"
           autoComplete="new-password"
           minLength={MIN_PASSWORD_LENGTH}
+          maxLength={72}
           required
           autoFocus
           value={password}
@@ -258,6 +259,7 @@ function PasswordForm({ client, onClose }: { client: Client; onClose: () => void
           label="Confirm"
           type="password"
           autoComplete="new-password"
+          maxLength={72}
           required
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}

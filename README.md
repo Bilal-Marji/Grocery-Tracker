@@ -60,14 +60,18 @@ and the anonymous role can only call `keepalive()`.
 2. In a terminal in this folder: `npx supabase login`, then
    `npx supabase link --project-ref <project-ref>` (the ref is in the project URL).
 3. `npx supabase db push` (or `npm run db:push`) to create the tables and policies.
-4. `npx supabase config push` to apply the auth settings in `supabase/config.toml`: sign-up on,
-   email confirmation by 6-digit code, a 10+ character password with letters and digits, and the
-   email templates in `supabase/templates` (confirm signup, reset password).
-5. **Custom SMTP (required for sign-up and password reset):** Supabase's built-in mailer only sends
-   to members of your Supabase team, so anyone else would never get their code. Set your own sender
+4. **Custom SMTP (required for sign-up and password reset; do it before step 5):** Supabase's
+   built-in mailer only sends to members of your Supabase team, so anyone else would never get their
+   code. Set your own sender
    under **Authentication > Emails > SMTP Settings**. For Gmail: host `smtp.gmail.com`, port `465`,
    username = your Gmail address, password = a Google **app password** (Google Account > Security >
-   2-Step Verification > App passwords), not your normal password.
+   2-Step Verification > App passwords), not your normal password. Then, under **Authentication >
+   Rate Limits**, set emails per hour to 20 (Gmail sends about 500 a day). `config push` does not set
+   this one, because the SMTP settings live in the dashboard, not in `config.toml`.
+5. `npx supabase config push` to apply the auth settings in `supabase/config.toml`: sign-up on,
+   email confirmation by a 6-digit code that lasts 10 minutes, an 8+ character password with letters
+   and digits, sign-in and code-check rate limits, and the email templates in `supabase/templates`
+   (confirm signup, reset password).
 6. **Project Settings > API Keys:** copy the Project URL and the **publishable** key into
    `.env.local` (see `.env.example`). Never use the secret / service_role key in the app.
 
