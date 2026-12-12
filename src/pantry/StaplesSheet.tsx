@@ -25,7 +25,7 @@ export function StaplesSheet({
 }: {
   open: boolean
   onClose: () => void
-  onAdd: (items: NewItem[]) => Promise<boolean>
+  onAdd: (items: NewItem[]) => Promise<string | null>
   peopleCount: number
 }) {
   const [step, setStep] = useState<Step>('pick')
@@ -56,9 +56,9 @@ export function StaplesSheet({
 
   async function finish(useSmart: boolean) {
     setBusy(true)
-    const ok = await onAdd(chosen.map((s) => toNewItem(s, initial[s.key] ?? 'have', useSmart ? null : (lasts[s.key] ?? null))))
+    const failed = await onAdd(chosen.map((s) => toNewItem(s, initial[s.key] ?? 'have', useSmart ? null : (lasts[s.key] ?? null))))
     setBusy(false)
-    if (!ok) return // the pantry screen shows what went wrong
+    if (failed) return // the pantry screen shows what went wrong
     playSound('success')
     onClose()
   }

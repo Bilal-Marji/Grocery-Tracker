@@ -227,12 +227,11 @@ export function MainTabs({
         }}
         onSave={async (value) => {
           if (formItem === 'new' || formItem === null) {
-            const ok = await data.addItems([value])
-            if (ok) showToast(`${value.name} added`)
-            return ok
-          } else {
-            await data.updateItem(formItem, value)
+            const failed = await data.addItems([value])
+            if (!failed) showToast(`${value.name} added`)
+            return failed
           }
+          return data.updateItem(formItem, value)
         }}
       />
       <StaplesSheet open={staples} onClose={() => setStaples(false)} onAdd={data.addItems} peopleCount={membership.peopleCount} />
