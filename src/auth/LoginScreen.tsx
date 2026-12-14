@@ -52,7 +52,7 @@ export function LoginScreen({ client }: { client: Client }) {
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     const addr = email.trim()
-    // Check a new password before spending a robot check on it.
+    // Check a new password first: a weak one would waste a robot check (sign-up) or the emailed code.
     const problem = mode === 'signup' || mode === 'reset' ? passwordProblem(password) : null
     if (problem) return setError(problem)
     await attempt(async (captchaToken) => {
@@ -178,16 +178,16 @@ export function LoginScreen({ client }: { client: Client }) {
 
         <div className="mt-auto flex flex-col gap-3">
           {/* Empty unless Cloudflare wants a tap on the robot check. */}
-          <div ref={turnstile.containerRef} />
+          <div ref={turnstile.containerRef} className={turnstile.compact ? 'flex justify-center' : undefined} />
           <Button type="submit" busy={busy} busyLabel={action[1]}>
             {action[0]}
           </Button>
           {mode === 'signin' && (
             <>
-              <Button variant="plain" onClick={() => go('signup')}>
+              <Button variant="plain" disabled={busy} onClick={() => go('signup')}>
                 Create an Account
               </Button>
-              <Button variant="plain" onClick={() => go('forgot')}>
+              <Button variant="plain" disabled={busy} onClick={() => go('forgot')}>
                 Forgot Password?
               </Button>
             </>
@@ -198,7 +198,7 @@ export function LoginScreen({ client }: { client: Client }) {
             </Button>
           )}
           {mode !== 'signin' && (
-            <Button variant="plain" onClick={() => go('signin')}>
+            <Button variant="plain" disabled={busy} onClick={() => go('signin')}>
               {mode === 'signup' ? 'I Already Have an Account' : 'Back to Sign In'}
             </Button>
           )}

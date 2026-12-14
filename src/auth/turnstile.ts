@@ -104,18 +104,21 @@ export function useTurnstile() {
   const widgetId = useRef<string | null>(null)
   const box = useRef(createTokenBox())
   const [error, setError] = useState<string | null>(null)
+  const [compact, setCompact] = useState(false)
 
   useEffect(() => {
     let cancelled = false
     loadTurnstile()
       .then((turnstile) => {
         if (cancelled || !containerRef.current) return
+        // The full-width widget needs 300px; very narrow phones get the small square one.
+        const small = containerRef.current.offsetWidth < 300
+        setCompact(small)
         widgetId.current = turnstile.render(containerRef.current, {
           sitekey: TURNSTILE_SITE_KEY,
           appearance: 'interaction-only',
           theme: 'auto',
-          // The full-width widget needs 300px; very narrow phones get the small square one.
-          size: containerRef.current.offsetWidth < 300 ? 'compact' : 'flexible',
+          size: small ? 'compact' : 'flexible',
           callback: (token) => {
             setError(null)
             box.current.set(token)
@@ -145,5 +148,5 @@ export function useTurnstile() {
     if (widgetId.current) window.turnstile?.reset(widgetId.current)
   }, [])
 
-  return { containerRef, getToken, reset, error }
+  return { containerRef, getToken, reset, error, compact }
 }
