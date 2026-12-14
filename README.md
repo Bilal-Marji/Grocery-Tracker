@@ -77,7 +77,7 @@ and the anonymous role can only call `keepalive()`.
 
 ### 2. Cloudflare (Workers static assets, the successor to Pages)
 
-Live at `https://app.grocerytracker.workers.dev`: the worker is named `app` in `wrangler.toml`, and
+Live at `https://app.grocerytrack.workers.dev`: the worker is named `app` in `wrangler.toml`, and
 the account subdomain is set in the dashboard under **Workers & Pages > Your subdomain > Change**.
 
 1. `npx.cmd wrangler login` once (click Allow in the browser).
