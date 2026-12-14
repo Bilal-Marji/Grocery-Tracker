@@ -3,10 +3,13 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { applyBoundedTextScale } from './lib/textScale'
 import { unlockAudioOnFirstTap } from './lib/sound'
+import { keepAppUpdated } from './lib/appUpdate'
 import './index.css'
 
 applyBoundedTextScale()
 unlockAudioOnFirstTap()
+// The service worker only exists in production builds (registerSW.js).
+if (import.meta.env.PROD) keepAppUpdated()
 // iOS Safari only applies :active press states once a touch listener exists on the page.
 document.addEventListener('touchstart', () => undefined, { passive: true })
 
