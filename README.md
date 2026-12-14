@@ -77,8 +77,8 @@ and the anonymous role can only call `keepalive()`.
 
 ### 2. Cloudflare (Workers static assets, the successor to Pages)
 
-Live at `https://grocery-tracker.<account-subdomain>.workers.dev` (config in `wrangler.toml`; the
-account subdomain is set in the dashboard under **Workers & Pages > Your subdomain > Change**).
+Live at `https://app.grocerytracker.workers.dev`: the worker is named `app` in `wrangler.toml`, and
+the account subdomain is set in the dashboard under **Workers & Pages > Your subdomain > Change**.
 
 1. `npx.cmd wrangler login` once (click Allow in the browser).
 2. `npm.cmd run deploy` for every release: runs tests, builds with `.env.local`, refuses to
@@ -105,7 +105,7 @@ gh secret set SUPABASE_PUBLISHABLE_KEY
 
 ### 4. On each iPhone
 
-Open the `*.workers.dev` address in **Safari** > Share > **Add to Home Screen** > open it from the
+Open the app address in **Safari** > Share > **Add to Home Screen** > open it from the
 home screen > **Create account** with email + password, then type the 6-digit code from the
 confirmation email (let Keychain save the password). Forgot it later? **Forgot password** emails a
 code to set a new one.
