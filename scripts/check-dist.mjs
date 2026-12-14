@@ -11,6 +11,8 @@ const FORBIDDEN = [
   // Impeccable live mode injects a localhost design helper into index.html while it runs.
   { pattern: /impeccable-live-start|localhost:8400/, why: 'leftover Impeccable live-mode script (run `impeccable live-server stop`)' },
   { pattern: /c2VydmljZV9yb2xl/, why: 'service_role JWT (legacy secret key)' },
+  // Turnstile site keys are 24 characters (0x4 + 21); secret keys are longer and live only in Supabase.
+  { pattern: /0x4[A-Za-z0-9_-]{25,}/, why: 'Turnstile secret key' },
 ]
 
 function files(dir) {
