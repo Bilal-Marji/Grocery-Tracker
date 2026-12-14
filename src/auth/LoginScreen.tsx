@@ -11,8 +11,9 @@ type Mode = 'signin' | 'signup' | 'verify' | 'forgot' | 'reset'
 
 // Sign in, create an account, confirm it with the emailed code, or reset a forgotten password.
 // Codes (not links) keep everything inside the installed app: on iPhone a link opens Safari instead.
-// The autocomplete hints let iCloud Keychain fill and save passwords with Face ID. Every request to
-// Supabase Auth carries a Turnstile token (the "not a robot" check), which Supabase verifies.
+// The autocomplete hints let iCloud Keychain fill and save passwords with Face ID. Signing in, signing
+// up and sending a code carry a Turnstile token (the "not a robot" check), which Supabase verifies;
+// checking a code doesn't need one.
 export function LoginScreen({ client }: { client: Client }) {
   const [mode, setMode] = useState<Mode>('signin')
   const [email, setEmail] = useState('')
@@ -30,15 +31,20 @@ export function LoginScreen({ client }: { client: Client }) {
     setCode('')
   }
 
-  async function attempt(work: (captchaToken: string) => Promise<void>) {
+  async function attempt(work: (captchaToken: string | undefined) => Promise<void>, robotCheck = true) {
     setBusy(true)
     setError(null)
+    let usedToken = false
     try {
-      await work(await turnstile.getToken())
+      const captchaToken = robotCheck ? await turnstile.getToken() : undefined
+      usedToken = captchaToken !== undefined
+      await work(captchaToken)
     } catch (e) {
       setError(friendlyError(e))
     } finally {
-      turnstile.reset() // a token works once
+      // A token works once. Without one (still checking), leave the widget be: someone may be
+      // about to tap its checkbox.
+      if (usedToken) turnstile.reset()
       setBusy(false)
     }
   }
@@ -46,13 +52,14 @@ export function LoginScreen({ client }: { client: Client }) {
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     const addr = email.trim()
+    // Check a new password before spending a robot check on it.
+    const problem = mode === 'signup' || mode === 'reset' ? passwordProblem(password) : null
+    if (problem) return setError(problem)
     await attempt(async (captchaToken) => {
       if (mode === 'signin') {
         const { error } = await client.auth.signInWithPassword({ email: addr, password, options: { captchaToken } })
         if (error) throw error
       } else if (mode === 'signup') {
-        const problem = passwordProblem(password)
-        if (problem) throw new Error(problem)
         const { data, error } = await client.auth.signUp({ email: addr, password, options: { captchaToken } })
         if (error) throw error
         // With email checks on there is no session yet: the code is in their inbox.
@@ -61,7 +68,7 @@ export function LoginScreen({ client }: { client: Client }) {
           setNote(`We emailed a code to ${addr}.`)
         }
       } else if (mode === 'verify') {
-        const { error } = await client.auth.verifyOtp({ email: addr, token: code.trim(), type: 'signup', options: { captchaToken } })
+        const { error } = await client.auth.verifyOtp({ email: addr, token: code.trim(), type: 'signup' })
         if (error) throw error
       } else if (mode === 'forgot') {
         const { error } = await client.auth.resetPasswordForEmail(addr, { captchaToken })
@@ -69,14 +76,12 @@ export function LoginScreen({ client }: { client: Client }) {
         go('reset')
         setNote(`If ${addr} has an account, a code is on its way.`)
       } else {
-        const problem = passwordProblem(password)
-        if (problem) throw new Error(problem)
-        const { error } = await client.auth.verifyOtp({ email: addr, token: code.trim(), type: 'recovery', options: { captchaToken } })
+        const { error } = await client.auth.verifyOtp({ email: addr, token: code.trim(), type: 'recovery' })
         if (error) throw error
         const { error: updateError } = await client.auth.updateUser({ password })
         if (updateError) throw updateError
       }
-    })
+    }, mode !== 'verify' && mode !== 'reset')
   }
 
   async function resend() {
@@ -188,7 +193,7 @@ export function LoginScreen({ client }: { client: Client }) {
             </>
           )}
           {needsCode && (
-            <Button variant="plain" onClick={() => void resend()}>
+            <Button variant="plain" disabled={busy} onClick={() => void resend()}>
               Send Another Code
             </Button>
           )}
