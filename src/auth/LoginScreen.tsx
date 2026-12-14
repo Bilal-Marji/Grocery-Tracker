@@ -5,12 +5,14 @@ import { Button } from '../ui/ios/Button'
 import { InlineError } from '../ui/ios/Feedback'
 import { InsetGroup, TextFieldCell } from '../ui/ios/List'
 import { MIN_PASSWORD, passwordProblem } from './password'
+import { useTurnstile } from './turnstile'
 
 type Mode = 'signin' | 'signup' | 'verify' | 'forgot' | 'reset'
 
 // Sign in, create an account, confirm it with the emailed code, or reset a forgotten password.
 // Codes (not links) keep everything inside the installed app: on iPhone a link opens Safari instead.
-// The autocomplete hints let iCloud Keychain fill and save passwords with Face ID.
+// The autocomplete hints let iCloud Keychain fill and save passwords with Face ID. Every request to
+// Supabase Auth carries a Turnstile token (the "not a robot" check), which Supabase verifies.
 export function LoginScreen({ client }: { client: Client }) {
   const [mode, setMode] = useState<Mode>('signin')
   const [email, setEmail] = useState('')
@@ -19,6 +21,7 @@ export function LoginScreen({ client }: { client: Client }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
+  const turnstile = useTurnstile()
 
   const go = (next: Mode) => {
     setMode(next)
@@ -27,14 +30,15 @@ export function LoginScreen({ client }: { client: Client }) {
     setCode('')
   }
 
-  async function attempt(work: () => Promise<void>) {
+  async function attempt(work: (captchaToken: string) => Promise<void>) {
     setBusy(true)
     setError(null)
     try {
-      await work()
+      await work(await turnstile.getToken())
     } catch (e) {
       setError(friendlyError(e))
     } finally {
+      turnstile.reset() // a token works once
       setBusy(false)
     }
   }
@@ -42,14 +46,14 @@ export function LoginScreen({ client }: { client: Client }) {
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     const addr = email.trim()
-    await attempt(async () => {
+    await attempt(async (captchaToken) => {
       if (mode === 'signin') {
-        const { error } = await client.auth.signInWithPassword({ email: addr, password })
+        const { error } = await client.auth.signInWithPassword({ email: addr, password, options: { captchaToken } })
         if (error) throw error
       } else if (mode === 'signup') {
         const problem = passwordProblem(password)
         if (problem) throw new Error(problem)
-        const { data, error } = await client.auth.signUp({ email: addr, password })
+        const { data, error } = await client.auth.signUp({ email: addr, password, options: { captchaToken } })
         if (error) throw error
         // With email checks on there is no session yet: the code is in their inbox.
         if (!data.session) {
@@ -57,17 +61,17 @@ export function LoginScreen({ client }: { client: Client }) {
           setNote(`We emailed a code to ${addr}.`)
         }
       } else if (mode === 'verify') {
-        const { error } = await client.auth.verifyOtp({ email: addr, token: code.trim(), type: 'signup' })
+        const { error } = await client.auth.verifyOtp({ email: addr, token: code.trim(), type: 'signup', options: { captchaToken } })
         if (error) throw error
       } else if (mode === 'forgot') {
-        const { error } = await client.auth.resetPasswordForEmail(addr)
+        const { error } = await client.auth.resetPasswordForEmail(addr, { captchaToken })
         if (error) throw error
         go('reset')
         setNote(`If ${addr} has an account, a code is on its way.`)
       } else {
         const problem = passwordProblem(password)
         if (problem) throw new Error(problem)
-        const { error } = await client.auth.verifyOtp({ email: addr, token: code.trim(), type: 'recovery' })
+        const { error } = await client.auth.verifyOtp({ email: addr, token: code.trim(), type: 'recovery', options: { captchaToken } })
         if (error) throw error
         const { error: updateError } = await client.auth.updateUser({ password })
         if (updateError) throw updateError
@@ -77,9 +81,11 @@ export function LoginScreen({ client }: { client: Client }) {
 
   async function resend() {
     const addr = email.trim()
-    await attempt(async () => {
+    await attempt(async (captchaToken) => {
       const { error } =
-        mode === 'verify' ? await client.auth.resend({ type: 'signup', email: addr }) : await client.auth.resetPasswordForEmail(addr)
+        mode === 'verify'
+          ? await client.auth.resend({ type: 'signup', email: addr, options: { captchaToken } })
+          : await client.auth.resetPasswordForEmail(addr, { captchaToken })
       if (error) throw error
       setNote('Sent another code.')
     })
@@ -163,9 +169,11 @@ export function LoginScreen({ client }: { client: Client }) {
           )}
         </InsetGroup>
         {note && <p className="-mt-4 px-4 text-footnote text-label-2">{note}</p>}
-        <InlineError message={error} />
+        <InlineError message={error ?? turnstile.error} />
 
         <div className="mt-auto flex flex-col gap-3">
+          {/* Empty unless Cloudflare wants a tap on the robot check. */}
+          <div ref={turnstile.containerRef} />
           <Button type="submit" busy={busy} busyLabel={action[1]}>
             {action[0]}
           </Button>
