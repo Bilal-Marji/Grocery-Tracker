@@ -32,6 +32,12 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // A new deploy takes over at once instead of waiting for every copy of the app to close
+        // (the plugin only sets these itself when it injects its own registration script).
+        // src/lib/appUpdate.ts then reloads the page onto the new version.
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
         navigateFallback: '/index.html',
         // No runtimeCaching on purpose: Supabase is cross-origin, so household data is never cached by the SW.
