@@ -60,24 +60,29 @@ function loadTurnstile(): Promise<TurnstileApi> {
 }
 
 /**
- * Holds the current token and hands it to whoever asks, waiting for the next one when there's
- * none yet (the check is still running, or someone has to tap the checkbox).
+ * Holds the current token and hands it out once: Supabase accepts each token a single time, so
+ * two tries at once (say, "Send Another Code" while signing in) must never share one. Whoever
+ * asks when there's none waits, in order, for the next (the check is still running, someone has
+ * to tap the checkbox, or the widget is fetching a fresh one after the last try).
  */
 export function createTokenBox() {
   let token: string | null = null
   let waiters: ((token: string) => void)[] = []
   return {
     set(next: string) {
-      token = next
-      const ready = waiters
-      waiters = []
-      for (const waiter of ready) waiter(next)
+      const waiter = waiters.shift()
+      if (waiter) waiter(next)
+      else token = next
     },
     clear() {
       token = null
     },
     next(timeoutMs: number): Promise<string> {
-      if (token) return Promise.resolve(token)
+      if (token) {
+        const ready = token
+        token = null
+        return Promise.resolve(ready)
+      }
       return new Promise((resolve, reject) => {
         const waiter = (t: string) => {
           clearTimeout(timer)
@@ -99,17 +104,21 @@ export function useTurnstile() {
   const widgetId = useRef<string | null>(null)
   const box = useRef(createTokenBox())
   const [error, setError] = useState<string | null>(null)
+  const [compact, setCompact] = useState(false)
 
   useEffect(() => {
     let cancelled = false
     loadTurnstile()
       .then((turnstile) => {
         if (cancelled || !containerRef.current) return
+        // The full-width widget needs 300px; very narrow phones get the small square one.
+        const small = containerRef.current.offsetWidth < 300
+        setCompact(small)
         widgetId.current = turnstile.render(containerRef.current, {
           sitekey: TURNSTILE_SITE_KEY,
           appearance: 'interaction-only',
           theme: 'auto',
-          size: 'flexible',
+          size: small ? 'compact' : 'flexible',
           callback: (token) => {
             setError(null)
             box.current.set(token)
@@ -133,11 +142,11 @@ export function useTurnstile() {
 
   const getToken = useCallback(() => box.current.next(30_000), [])
 
-  /** A token works once: call after every try, whatever the result. */
+  /** A token works once: call after every try that used one, whatever the result. */
   const reset = useCallback(() => {
     box.current.clear()
     if (widgetId.current) window.turnstile?.reset(widgetId.current)
   }, [])
 
-  return { containerRef, getToken, reset, error }
+  return { containerRef, getToken, reset, error, compact }
 }

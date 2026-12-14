@@ -6,6 +6,8 @@ export function friendlyError(error: unknown): string {
       : String(error)
 
   if (/invalid login credentials/i.test(message)) return "Hmm, that email and password don't match. Try again?"
+  // Supabase refused the Turnstile token: missing, already used, or expired (auth/turnstile.ts).
+  if (/captcha/i.test(message)) return "We couldn't check you're not a robot. Wait a moment and try again."
   if (/failed to fetch|network|load failed/i.test(message)) return "Can't reach the internet right now. Check your connection and try again."
   if (/already belong/i.test(message)) return "You're already part of a household."
   if (/invalid or has expired|no invitation/i.test(message)) return 'That invite code has expired or was revoked. Ask for a new one.'
