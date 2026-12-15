@@ -175,7 +175,9 @@ then change the places that point at this one:
 
 - `wrangler.toml`: the worker `name` (it becomes part of your address).
 - `supabase/config.toml`: `site_url` and `additional_redirect_urls` to your address.
-- `src/auth/turnstile.ts`: your Turnstile site key.
+- `public/_headers`: the Supabase address in the Content-Security-Policy `connect-src` (both the
+  `https://` and `wss://` one) to your project's URL, or the browser blocks every call to it.
+- `src/auth/turnstile.ts`: your Turnstile site key (or set `VITE_TURNSTILE_SITE_KEY` in `.env.local`).
 - `src/legal/documents.tsx`: the contact email, and the Privacy Policy and Terms of Use, which are
   written for this copy and for Ontario, Canada. They have to describe whoever runs yours.
 
