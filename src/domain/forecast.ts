@@ -58,6 +58,8 @@ export interface Forecast {
   /** Chance it lasts until the next trip. */
   pLastsToTrip: number | null
   advice: Advice
+  /** The best guess says buy it this trip, but thin evidence could flip that: it stays on the list and is asked about. */
+  closeCall: boolean
   /** Packages to buy when advice is buy_soon or trip. */
   packages: number
   /** The pack count was held back so it won't spoil. */
@@ -371,17 +373,24 @@ export function forecastItem(item: ForecastItem, events: InventoryEvent[], ctx: 
   }
 
   let advice = decide(rate)
+  let closeCall = false
   // Ask a human when the evidence is thin and the answer flips within the plausible range.
   // Not right after someone updated it, though: they just told us.
+  // If the best guess says to buy it, it stays on the list and is asked about too: a close call
+  // must never take something that needs buying off the list. It only counts as a close call when
+  // a slower rate would say skip it; "this trip or sooner" is a buy either way.
   const recentlyTold = daysSinceUpdate !== null && daysSinceUpdate < 2
   if (confidence === 'low' && !recentlyTold && advice !== 'buy_soon' && status !== 'out' && status !== 'low') {
-    if (decide(rate * 0.7) !== decide(rate * 1.4)) advice = 'check'
+    if (decide(rate * 0.7) !== decide(rate * 1.4)) {
+      if (advice === 'trip') closeCall = decide(rate * 0.7) === 'none'
+      else advice = 'check'
+    }
   }
   if (estimate !== null && confidence !== 'high' && daysSinceUpdate !== null && daysSinceUpdate > Math.max(14, 2 * packLife) && advice === 'none') {
     advice = 'check'
   }
 
-  const reason = explain({ advice, status, estimate, isEstimate, daysLeft, runOutDate, d, ctx, cappedForShelfLife, changed: learned.changed })
+  const reason = explain({ advice, closeCall, status, estimate, isEstimate, daysLeft, runOutDate, d, ctx, cappedForShelfLife, changed: learned.changed })
 
   return {
     rate,
@@ -397,6 +406,7 @@ export function forecastItem(item: ForecastItem, events: InventoryEvent[], ctx: 
     confidence,
     pLastsToTrip,
     advice,
+    closeCall,
     packages,
     cappedForShelfLife,
     reason,
@@ -409,6 +419,7 @@ function daysBetweenIso(from: IsoDate, to: IsoDate): number {
 
 function explain(f: {
   advice: Advice
+  closeCall: boolean
   status: StockStatus
   estimate: number | null
   isEstimate: boolean
@@ -450,6 +461,7 @@ function explain(f: {
         const following = addDays(f.ctx.nextTrip, f.ctx.cycleDays)
         const far = daysBetweenIso(f.ctx.today, following) >= 7
         parts.push(`Won't last until ${far ? 'next ' : ''}${weekdayOf(following)}`)
+        if (f.closeCall) parts.push("but it's a close call")
       }
       break
     case 'none': {
@@ -478,13 +490,23 @@ export function forecastAll(items: ForecastItem[], events: InventoryEvent[], ctx
   return new Map(items.map((item) => [item.id, forecastItem(item, byItem.get(item.id) ?? [], ctx)]))
 }
 
-/** The few items worth a human glance: thin evidence where the answer matters most. */
+/**
+ * The few items worth a human glance: thin evidence where the answer matters most.
+ * "check" items are off the list; close calls are on it (and skipped if someone took them off).
+ * Off-list items come first: a close call is already in front of people on the list.
+ */
 export function checkThese(items: { id: string; importance: Importance; archived: boolean }[], forecasts: Map<string, Forecast>, onList: Set<string>, limit = 5): string[] {
   const rank: Record<Importance, number> = { essential: 0, normal: 1, optional: 2 }
+  const worthAsking = (id: string) => {
+    const f = forecasts.get(id)
+    if (!f) return false
+    return f.closeCall ? onList.has(id) : f.advice === 'check' && !onList.has(id)
+  }
   return items
-    .filter((i) => !i.archived && !onList.has(i.id) && forecasts.get(i.id)?.advice === 'check')
+    .filter((i) => !i.archived && worthAsking(i.id))
     .sort(
       (a, b) =>
+        Number(forecasts.get(a.id)?.closeCall ?? false) - Number(forecasts.get(b.id)?.closeCall ?? false) ||
         rank[a.importance] - rank[b.importance] ||
         (forecasts.get(b.id)?.daysSinceUpdate ?? 99) - (forecasts.get(a.id)?.daysSinceUpdate ?? 99),
     )
