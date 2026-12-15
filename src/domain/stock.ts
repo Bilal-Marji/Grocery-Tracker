@@ -62,6 +62,30 @@ export function activeEvents(events: InventoryEvent[]): InventoryEvent[] {
   return events.filter((e) => e.type !== 'void' && !isVoided(e.id, new Set()))
 }
 
+/** The latest purchase or count of an item that still counts (not undone), or null. */
+export function lastRestock(itemId: string, events: InventoryEvent[]): InventoryEvent | null {
+  let last: InventoryEvent | null = null
+  for (const e of activeEvents(events.filter((ev) => ev.itemId === itemId))) {
+    if ((e.type === 'purchase' || e.type === 'count') && (!last || chronological(e, last) > 0)) last = e
+  }
+  return last
+}
+
+/**
+ * When to record "all gone" that someone says happened at `chosenMs`.
+ * Stock is replayed in time order, so an "all gone" dated before the latest purchase or count
+ * would be undone by it and the item would still look stocked. It must have run out after that
+ * purchase or count, somewhere up to now: record the midpoint, the fairest guess for learning.
+ */
+export function ranOutAt(itemId: string, events: InventoryEvent[], chosenMs: number, nowMs: number): { ms: number; adjusted: boolean } {
+  const last = lastRestock(itemId, events)
+  const lastMs = last ? Date.parse(last.occurredAt) : Number.NaN
+  if (!Number.isFinite(lastMs) || chosenMs > lastMs) return { ms: chosenMs, adjusted: false }
+  // A purchase or count dated in the future (a phone clock off): a second after it, so it still reads as gone.
+  if (lastMs >= nowMs) return { ms: lastMs + 1000, adjusted: true }
+  return { ms: Math.round(lastMs + (nowMs - lastMs) / 2), adjusted: true }
+}
+
 function chronological(a: InventoryEvent, b: InventoryEvent): number {
   return a.occurredAt.localeCompare(b.occurredAt) || a.recordedAt.localeCompare(b.recordedAt) || a.id.localeCompare(b.id)
 }

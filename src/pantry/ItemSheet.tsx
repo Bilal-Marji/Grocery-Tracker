@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { CircleAlert, CircleMinus, Minus, ShoppingBag, Sparkles } from 'lucide-react'
 import type { HouseholdData } from '../data/useHouseholdData'
 import { lowLineOf, packageQty, priorDaysOf, type Item } from '../data/model'
-import { activeEvents, type InventoryEvent } from '../domain/stock'
+import { activeEvents, lastRestock, ranOutAt, type InventoryEvent } from '../domain/stock'
 import { formatBase, formatOnHand, formatPackages } from '../domain/format'
 import { describeDays, LASTS_CHOICES, smartDaysPerPackage } from '../domain/priors'
 import { LOCATION_LABEL } from '../domain/staples'
@@ -109,9 +109,19 @@ export function ItemSheet({
     onLogged(message, id)
     onClose()
   }
+  // "All gone" dated before the latest purchase or count would be undone by it, so it lands midway
+  // between that and now instead. Those choices say so rather than hiding.
+  const lastRestocked = lastRestock(current.id, data.events)
+  const whenNote = (daysAgo: number) => {
+    const now = Date.now()
+    if (!ranOutAt(current.id, data.events, now - daysAgo * DAY, now).adjusted) return undefined
+    return `That's before it was ${lastRestocked?.type === 'count' ? 'counted' : 'bought'}`
+  }
   const ranOut = (daysAgo: number, label: string) => {
     playSound('select')
-    void log('empty', null, `${current.name} ran out ${label}`, new Date(Date.now() - daysAgo * DAY).toISOString())
+    const now = Date.now()
+    const at = ranOutAt(current.id, data.events, now - daysAgo * DAY, now)
+    void log('empty', null, at.adjusted ? `${current.name} is all gone` : `${current.name} ran out ${label}`, new Date(at.ms).toISOString())
   }
 
   return (
@@ -154,10 +164,10 @@ export function ItemSheet({
 
       {askWhen ? (
         <InsetGroup header={`When did the ${current.name.toLowerCase()} run out?`} footer="Saying when helps the app learn how fast you really use it.">
-          <Cell title="Just now" onClick={() => ranOut(0, 'just now')} />
-          <Cell title="Earlier today" onClick={() => ranOut(0.25, 'earlier today')} />
-          <Cell title="Yesterday" onClick={() => ranOut(1, 'yesterday')} />
-          <Cell title="A few days ago" onClick={() => ranOut(3, 'a few days ago')} />
+          <Cell title="Just now" subtitle={whenNote(0)} onClick={() => ranOut(0, 'just now')} />
+          <Cell title="Earlier today" subtitle={whenNote(0.25)} onClick={() => ranOut(0.25, 'earlier today')} />
+          <Cell title="Yesterday" subtitle={whenNote(1)} onClick={() => ranOut(1, 'yesterday')} />
+          <Cell title="A few days ago" subtitle={whenNote(3)} onClick={() => ranOut(3, 'a few days ago')} />
           <Cell title="Never mind" tone="tint" onClick={() => setAskWhen(false)} />
         </InsetGroup>
       ) : (

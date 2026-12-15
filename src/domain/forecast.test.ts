@@ -160,6 +160,17 @@ describe('advice', () => {
     expect(f.reason).toMatch(/Should last|Plenty/)
   })
 
+  it('says how many more weeks in plain words, one week or several', () => {
+    const slow: ForecastItem = { ...milk, packageQty: 2000, importance: 'normal', perishable: false, shelfLifeDays: null }
+    // A fresh count of one pack: it runs out after about `daysPerPack` days.
+    const reason = (daysPerPack: number) => forecastItem({ ...slow, priorDaysPerPackage: daysPerPack }, [ev('count', 2000, 0.1)], ctx).reason
+    expect(reason(70)).toBe('Should last about 10 more weeks')
+    expect(reason(30)).toBe('Should last about 4 more weeks')
+    // Trip three weeks out, about 10 days left: one week, not "1 weeks".
+    const far = { ...ctx, nextTrip: '2026-11-14' }
+    expect(forecastItem({ ...slow, priorDaysPerPackage: 11 }, [ev('count', 2000, 0.1)], far).reason).toBe('Likely runs out in about 1 week, before the trip')
+  })
+
   it('suggests enough packs for the next cycle but never more than will be used before spoiling', () => {
     const f = forecastItem({ ...milk, shelfLifeDays: 4 }, [...learnedFast, ev('empty', null, 0.1)], ctx)
     expect(f.packages).toBeGreaterThanOrEqual(1)

@@ -478,7 +478,11 @@ function explain(f: {
     if (days <= 0) return 'today'
     if (days === 1) return 'tomorrow'
     if (days < 7) return weekdayOf(date)
-    return `in about ${Math.round(days / 7)} week${days >= 10 ? 's' : ''}`
+    return `in about ${weeks(days)}`
+  }
+  const weeks = (days: number) => {
+    const n = Math.round(days / 7)
+    return `${n} week${n === 1 ? '' : 's'}`
   }
   switch (f.advice) {
     case 'check':
@@ -502,8 +506,12 @@ function explain(f: {
       }
       break
     case 'none': {
-      const w = when(f.runOutDate)
-      parts.push(w ? `Should last until ${w}` : 'Plenty for now')
+      const days = f.runOutDate ? daysBetweenIso(f.ctx.today, f.runOutDate) : null
+      if (days !== null && days >= 7) parts.push(`Should last about ${weeks(days).replace(' ', ' more ')}`)
+      else {
+        const w = when(f.runOutDate)
+        parts.push(w ? `Should last until ${w}` : 'Plenty for now')
+      }
       break
     }
   }
