@@ -48,5 +48,8 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
     testTimeout: 30_000,
+    // Each database test file builds a fresh Postgres and runs every migration in its setup hook:
+    // about 1.5 s alone, but over 10 s (the default) when all test files run at once.
+    hookTimeout: 30_000,
   },
 })
