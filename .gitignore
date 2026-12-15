@@ -23,6 +23,9 @@ coverage/
 .impeccable/review/
 .impeccable/config.local.json
 .claude/worktrees/
+# Third-party Claude Code skills and agents (installed per machine, not ours to publish)
+.claude/skills/
+.claude/agents/
 
 # Editors / OS
 .vscode/*
