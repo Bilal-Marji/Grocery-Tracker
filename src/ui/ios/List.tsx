@@ -138,7 +138,7 @@ export function StepperCell({
   onChange: (next: number) => void
   format?: (n: number) => string
 }) {
-  const step = 'press hit-44 flex h-8 w-[47px] items-center justify-center disabled:text-label-3'
+  const step = 'press hit-44 flex h-8 w-[47px] items-center justify-center rounded-lg focus-visible:outline-offset-[-2px] disabled:text-label-3'
   const change = (next: number) => {
     playSound('tick')
     onChange(next)

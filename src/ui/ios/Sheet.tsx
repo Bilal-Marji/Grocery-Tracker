@@ -40,8 +40,10 @@ export function Sheet({
 
   useEffect(() => {
     if (open) {
-      // Remember what opened the sheet, so focus can go back there when it closes.
-      if (document.activeElement instanceof HTMLElement) openerRef.current = document.activeElement
+      // Remember what opened the sheet, so focus can go back there when it closes. Never a text
+      // field: focusing one again on close would bring the iPhone keyboard back up.
+      const active = document.activeElement
+      openerRef.current = active instanceof HTMLElement && !active.matches('input, textarea, select, [contenteditable]') ? active : null
       setMounted(true)
       setDragY(0)
       const id = requestAnimationFrame(() => requestAnimationFrame(() => setShown(true)))
