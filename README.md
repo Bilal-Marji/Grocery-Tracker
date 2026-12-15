@@ -110,7 +110,8 @@ the account subdomain is set in the dashboard under **Workers & Pages > Your sub
 1. `npx.cmd wrangler login` once (click Allow in the browser).
 2. `npm.cmd run deploy` for every release: runs tests, builds with `.env.local`, refuses to
    continue if the build contains a secret key (`scripts/check-dist.mjs`), then uploads `dist/`
-   with `wrangler deploy`. `public/_headers` adds a strict CSP and `noindex`.
+   with `wrangler deploy`. `public/_headers` adds a strict CSP and keeps search engines out of
+   everything except the welcome page, Privacy Policy and Terms of Use.
 
 (`npx.cmd` / `npm.cmd` because this PC's PowerShell blocks `.ps1` scripts.)
 
