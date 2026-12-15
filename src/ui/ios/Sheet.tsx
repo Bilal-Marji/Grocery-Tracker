@@ -127,7 +127,12 @@ export function Sheet({
   // Reduce Motion: the sheet fades in and out where it rests instead of rising. A drag still
   // follows the finger, then the sheet fades from wherever it was let go.
   const panelMotion = reduceMotion
-    ? { transform: `translateY(${dragY}px)`, opacity: visible ? 1 : 0, transition: dragging ? 'none' : 'opacity 250ms ease-out, transform 200ms ease-out' }
+    ? {
+        transform: `translateY(${dragY}px)`,
+        opacity: visible ? 1 : 0,
+        // Only a sheet that is up glides back after a short drag; a hidden one never slides into place.
+        transition: dragging ? 'none' : visible ? 'opacity 250ms ease-out, transform 200ms ease-out' : 'opacity 250ms ease-out',
+      }
     : { transform: `translateY(${visible ? `${dragY}px` : '100%'})`, transition: dragging ? 'none' : 'transform 420ms var(--ease-ios)' }
   return createPortal(
     <div data-no-pager className={`fixed inset-0 z-50 ${visible ? '' : 'pointer-events-none'}`} role="dialog" aria-modal="true" aria-label={title}>

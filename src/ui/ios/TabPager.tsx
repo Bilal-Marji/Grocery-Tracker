@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { useReducedMotion } from '../../lib/motion'
 
 const LOCK = 10 // px before deciding horizontal vs vertical
@@ -33,13 +33,21 @@ export function TabPager<K extends string>({
   const g = useRef<{ x: number; y: number; t: number; lastX: number; lastT: number; v: number; lock: 'h' | 'v' | null; moved: boolean } | null>(null)
   const suppressClick = useRef(false)
   const reduceMotion = useReducedMotion()
-  // Reduce Motion: a new tab doesn't slide in; the track jumps and the page fades in (page-fade).
-  // Only a swipe that stays on the same tab glides back, finishing what the finger started.
+  // Reduce Motion: a new tab doesn't slide in; the track jumps there. A tapped tab fades in
+  // (page-fade); a swiped-to tab was already in view under the finger, so it just stays. A swipe
+  // that stays on the same tab glides back, finishing what the finger started.
   const shownIndex = useRef(index)
   const tabChanged = shownIndex.current !== index
-  useEffect(() => {
+  const fromSwipe = useRef(false)
+  const [fadingIn, setFadingIn] = useState<K | null>(null)
+  // Layout effect, so the fade starts before the new page is ever painted at full opacity.
+  useLayoutEffect(() => {
+    if (shownIndex.current === index) return
+    const key = keys[index]
+    setFadingIn(reduceMotion && !fromSwipe.current && key !== undefined ? key : null)
+    fromSwipe.current = false
     shownIndex.current = index
-  }, [index])
+  }, [index, keys, reduceMotion])
 
   // Keep the settled position correct on rotation / resize.
   useEffect(() => {
@@ -110,6 +118,7 @@ export function TabPager<K extends string>({
     setDragX(0)
     if (next !== index) {
       const key = keys[next]
+      fromSwipe.current = true
       if (key) onChange(key)
     }
   }
@@ -151,7 +160,10 @@ export function TabPager<K extends string>({
               aria-hidden={!active}
               inert={!active}
               className="h-full shrink-0 touch-pan-y overflow-y-auto overscroll-contain"
-              style={{ width: `${100 / keys.length}%`, animation: reduceMotion && active ? 'page-fade 200ms ease-out' : undefined }}
+              style={{ width: `${100 / keys.length}%`, animation: fadingIn === key ? 'page-fade 200ms ease-out' : undefined }}
+              onAnimationEnd={(e) => {
+                if (e.target === e.currentTarget) setFadingIn(null)
+              }}
             >
               {render(key)}
             </div>
