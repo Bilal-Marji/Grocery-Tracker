@@ -35,8 +35,13 @@ const newItem = (name: string, extra: Record<string, unknown> = {}) => ({
 const addItems = (uid: string, household: string, items: unknown[]) =>
   as<{ r: { added: string[]; skipped: string[] } }>(db, uid, `select public.add_items($1, $2::jsonb) as r`, [household, JSON.stringify(items)]).then((rows) => rows[0]!.r)
 
-const saveItem = (uid: string, itemId: string, patch: unknown, sizes: unknown[] | null = null) =>
-  as(db, uid, `select public.save_item($1, $2::jsonb, $3::jsonb)`, [itemId, JSON.stringify(patch), sizes === null ? null : JSON.stringify(sizes)])
+const saveItem = (uid: string, itemId: string, patch: unknown, sizes: unknown[] | null = null, seen: string[] | null = null) =>
+  as(db, uid, `select public.save_item($1, $2::jsonb, $3::jsonb, $4::jsonb)`, [
+    itemId,
+    JSON.stringify(patch),
+    sizes === null ? null : JSON.stringify(sizes),
+    seen === null ? null : JSON.stringify(seen),
+  ])
 
 const count = async (sql: string, params: unknown[]) => (await db.query<{ n: number }>(`select count(*)::int as n from ${sql}`, params)).rows[0]!.n
 
@@ -231,5 +236,57 @@ describe('save_item', () => {
     await addItems(OWNER, homeId, [eggs])
     await expect(saveItem(OWNER, eggs.id, {}, [{ id: cartonId, label: 'Moved', base_qty: 1, is_default: true }])).rejects.toThrow(/another item/)
     expect(await sizesOf(milkId)).toHaveLength(1)
+  })
+
+  it('keeps a size someone else added while the form was open', async () => {
+    // Sam adds a 4 L bag while Alex has the form open with only the carton in it.
+    const bag = uuid()
+    await saveItem(PARTNER, milkId, {}, [
+      { id: cartonId, label: '2 L carton', base_qty: 2000, is_default: true },
+      { id: bag, label: '4 L bag', base_qty: 4000, is_default: false },
+    ])
+    await saveItem(OWNER, milkId, {}, [{ id: cartonId, label: '2 L jug', base_qty: 2000, is_default: true }], [cartonId])
+    expect(await sizesOf(milkId)).toEqual([
+      { id: cartonId, label: '2 L jug', base_qty: '2000', is_default: true },
+      { id: bag, label: '4 L bag', base_qty: '4000', is_default: false },
+    ])
+    // A size the form did see and dropped is removed.
+    await saveItem(OWNER, milkId, {}, [{ id: cartonId, label: '2 L jug', base_qty: 2000, is_default: true }], [cartonId, bag])
+    expect(await sizesOf(milkId)).toEqual([{ id: cartonId, label: '2 L jug', base_qty: '2000', is_default: true }])
+    await expect(saveItem(OWNER, milkId, {}, [{ id: cartonId, label: 'x', base_qty: 1, is_default: true }], Array.from({ length: 11 }, () => uuid()))).rejects.toThrow(/up to 10 ids/)
+  })
+
+  it('never leaves an item without a usual size, whatever the path', async () => {
+    const bag = uuid()
+    await saveItem(OWNER, milkId, {}, [
+      { id: cartonId, label: '2 L carton', base_qty: 2000, is_default: true },
+      { id: bag, label: '4 L bag', base_qty: 4000, is_default: false },
+    ])
+    // Straight to the table, around save_item: deleting or un-defaulting the usual size is refused.
+    await expect(as(db, OWNER, `delete from public.package_size where id = $1`, [cartonId])).rejects.toThrow(/needs a usual size/)
+    await expect(as(db, OWNER, `update public.package_size set is_default = false where id = $1`, [cartonId])).rejects.toThrow(/needs a usual size/)
+    expect(await sizesOf(milkId)).toHaveLength(2)
+    // Removing an extra size, or moving the default in one save, is fine.
+    await as(db, OWNER, `delete from public.package_size where id = $1`, [bag])
+    expect(await sizesOf(milkId)).toEqual([{ id: cartonId, label: '2 L carton', base_qty: '2000', is_default: true }])
+  })
+})
+
+describe('a household going away takes its items and sizes with it', () => {
+  it('the last member leaving removes the items and every size, usual one included', async () => {
+    const LONER = '00000000-0000-4000-8000-000000000034'
+    await addUser(db, LONER, 'loner@example.com')
+    const [home] = await as<{ id: string }>(db, LONER, `select public.create_household('Cabin', 'Jordan', 'UTC', 1) as id`)
+    const rice = newItem('Rice', { base_unit: 'g', package_label: '1 kg bag', package_qty: 1000, perishable: false, shelf_life_days: null })
+    await addItems(LONER, home!.id, [rice])
+    const carton = (await db.query<{ id: string }>(`select id from public.package_size where item_id = $1`, [rice.id])).rows[0]!.id
+    await saveItem(LONER, rice.id, {}, [
+      { id: carton, label: '1 kg bag', base_qty: 1000, is_default: true },
+      { id: uuid(), label: '5 kg bag', base_qty: 5000, is_default: false },
+    ])
+    await as(db, LONER, `select public.leave_household()`)
+    expect(await count(`public.household where id = $1`, [home!.id])).toBe(0)
+    expect(await count(`public.item where id = $1`, [rice.id])).toBe(0)
+    expect(await count(`public.package_size where item_id = $1`, [rice.id])).toBe(0)
   })
 })

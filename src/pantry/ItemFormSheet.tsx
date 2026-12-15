@@ -124,7 +124,8 @@ export function ItemFormSheet({
       perishable: d.perishable,
       shelfLifeDays: d.perishable ? d.shelfLifeDays : null,
       priorDaysPerPackage: d.priorDays === 0 ? null : d.priorDays,
-      packageLabel: d.packageLabel || (d.baseUnit === 'count' && qty === 1 ? d.name : 'Pack'),
+      // One of a counted thing is named after it ("Lemon"), if the name fits a package label (40).
+      packageLabel: d.packageLabel || (d.baseUnit === 'count' && qty === 1 && d.name.trim().length <= 40 ? d.name.trim() : 'Pack'),
       packageQty: qty,
       initial: d.initial,
     }, sizes)
