@@ -32,6 +32,8 @@
   --ios-teal: #30b0c7;
   --ios-material: rgb(249 249 249 / 0.78);
   --ios-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.08);
+  --ios-skeleton: rgb(118 118 128 / 0.18);
+  --ios-shimmer: rgb(255 255 255 / 0.8);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -58,6 +60,8 @@
     --ios-teal: #40c8e0;
     --ios-material: rgb(30 30 30 / 0.72);
     --ios-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.5);
+    --ios-skeleton: rgb(118 118 128 / 0.3);
+    --ios-shimmer: rgb(255 255 255 / 0.1);
   }
 }
 
@@ -75,6 +79,7 @@
   --color-surface: var(--ios-surface);
   --color-surface-pressed: var(--ios-surface-pressed);
   --color-fill: var(--ios-fill);
+  --color-skeleton: var(--ios-skeleton);
   --color-label: var(--ios-label);
   --color-label-2: var(--ios-label-2);
   --color-label-3: var(--ios-label-3);
@@ -154,6 +159,32 @@
   }
 }
 
+/*
+ * Loading shimmer: a soft highlight sweeps across a skeleton shape, then rests a moment.
+ * Transform only, so it stays smooth. Reduce Motion swaps it for a gentle pulse (Screen.tsx).
+ */
+@utility shimmer {
+  position: relative;
+  overflow: hidden;
+  /* Keeps the moving highlight clipped to the rounded shape in WebKit. */
+  isolation: isolate;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 20%, var(--ios-shimmer) 50%, transparent 80%);
+    transform: translateX(-100%);
+    animation: shimmer 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes shimmer {
+  65%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -227,6 +258,10 @@
  */
 :root[data-reduce-motion] .press:active:not(:disabled) {
   transform: none;
+}
+
+:root[data-reduce-motion] .shimmer::after {
+  display: none;
 }
 
 :root[data-reduce-motion] .welcome-hero-device {

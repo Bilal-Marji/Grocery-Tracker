@@ -16,7 +16,8 @@
     "icons": "pwa-assets-generator",
     "db:push": "supabase db push",
     "db:types": "supabase gen types typescript --linked --schema public > src/lib/database.types.ts",
-    "deploy": "npm test && npm run build && node scripts/check-dist.mjs && wrangler deploy"
+    "deploy": "npm test && npm run build && node scripts/check-dist.mjs && wrangler deploy",
+    "launch-images": "node scripts/launch-images.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
