@@ -1,6 +1,7 @@
 # Cloudflare static-assets response headers (Workers / Pages `_headers` format).
 # Privacy comes from login + Row Level Security; these headers lock the site down and keep it out of
-# search engines, except the welcome page (/) and the Privacy and Terms pages, which may be found.
+# search engines, except the Privacy and Terms pages, which may be found. The welcome page (/) is
+# made indexable by the Worker in src/worker/edge.ts: Cloudflare ignored a _headers rule for /.
 /*
   X-Robots-Tag: noindex, nofollow, noarchive
   X-Content-Type-Options: nosniff
@@ -18,9 +19,6 @@
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
-
-/
-  ! X-Robots-Tag
 
 /privacy
   ! X-Robots-Tag
