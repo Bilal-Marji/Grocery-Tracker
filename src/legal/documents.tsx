@@ -105,7 +105,7 @@ export const PRIVACY: LegalDoc = {
       body: (
         <p>
           The app keeps a few things on your device: your sign-in, any logs waiting to sync while you’re offline, the items
-          you’ve ticked during a trip, an invite code you opened (until you join), and settings like click sounds. It also keeps a copy of the app itself so it opens
+          you’ve ticked during a trip, an invite code you opened (until you use it), and settings like click sounds. It also keeps a copy of the app itself so it opens
           fast and works offline. There are no advertising or tracking cookies. The robot check (Cloudflare Turnstile)
           looks at technical signals from your browser to tell people from bots.
         </p>
