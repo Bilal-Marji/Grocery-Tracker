@@ -231,7 +231,7 @@ Continuous, friendly rounding: 20px on inset groups and summary cards, 8px on ic
 - **Reduce Motion:** on with the phone's setting or the per-phone "Reduce Motion" switch in Household (`src/lib/motion.ts`, the `reduce-motion:` variant). Movement goes, fades stay: sheets fade in place (250ms), a tab you switch to fades in (200ms), presses dim without shrinking, the Undo toast and check marks fade without moving, the welcome phone fades in. Anything that follows a finger (sheet drag, tab swipe, swipe rows) still follows it.
 
 ### Loading and launch
-- **Loading skeleton:** while the session or household loads, the empty shape of Today: large-title and subtitle bars, the Next Trip, Quick check and Grocery List cards as control-fill bars on white groups, and the tab bar capsule with placeholder icons. A gentle opacity pulse, no shimmer sweep. `LaunchScreen` in `src/ui/ios/Screen.tsx`.
+- **Loading skeleton:** while the session or household loads, the empty shape of Today: large-title and subtitle bars, the Next Trip, Quick check and Grocery List cards as grey bars (`skeleton` fill) on white groups, and the tab bar capsule with placeholder icons. A soft highlight sweeps across each shape (1.8s, then a short rest; `shimmer` utility); with Reduce Motion it is a gentle opacity pulse instead. `LaunchScreen` in `src/ui/ios/Screen.tsx`.
 - **Launch images:** the installed app opens on screenshots of that same skeleton (light and dark, every iPhone size from the 13 on, `public/launch`, `npm run launch-images`), so the hand-off into the app has no jump and no white flash. Regenerate them whenever the skeleton, Today's layout or the colours change.
 
 ### Navigation

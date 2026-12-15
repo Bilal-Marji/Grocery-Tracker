@@ -8,12 +8,12 @@
 // Uses headless Edge through the trailer's Playwright (run `npm install` in trailer/ once).
 // Run it again after changing LaunchScreen, the colours, or when Apple ships a new screen size.
 import { createRequire } from 'node:module'
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import sharp from 'sharp'
 
 const ROOT = join(import.meta.dirname, '..')
 const OUT = join(ROOT, 'public', 'launch')
+const TMP = join(ROOT, 'public', '.launch-tmp')
 const BASE = process.env.LAUNCH_BASE ?? 'http://localhost:5173'
 
 // Portrait screen sizes in points, all @3x, with the top safe area (status bar or Dynamic Island).
@@ -39,35 +39,57 @@ try {
   process.exit(1)
 }
 
-rmSync(OUT, { recursive: true, force: true })
-mkdirSync(OUT, { recursive: true })
+// Smaller PNGs through sharp (it comes with @vite-pwa/assets-generator); plain screenshots without it.
+let shrink = async (png) => png
+try {
+  const { default: sharp } = await import('sharp')
+  shrink = (png) => sharp(png).png({ compressionLevel: 9, palette: true, quality: 100 }).toBuffer()
+} catch {
+  console.warn('sharp not found: writing uncompressed screenshots.')
+}
+
+// Render into a temporary folder and swap it in only when every image worked, so a failed run
+// (no dev server, no Edge) never leaves index.html pointing at missing files.
+rmSync(TMP, { recursive: true, force: true })
+mkdirSync(TMP, { recursive: true })
 const browser = await chromium.launch({ channel: 'msedge', headless: true })
 const links = []
 let bytes = 0
-for (const s of SCREENS) {
-  for (const scheme of ['light', 'dark']) {
-    const context = await browser.newContext({ viewport: { width: s.w, height: s.h }, deviceScaleFactor: SCALE, colorScheme: scheme })
-    const page = await context.newPage()
-    const cdp = await context.newCDPSession(page)
-    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: s.top, bottom: 34, left: 0, right: 0 } })
-    await page.goto(`${BASE}/?preview=launch&still`)
-    await page.waitForTimeout(500)
-    const name = `launch-${s.w * SCALE}x${s.h * SCALE}-${scheme}.png`
-    const png = await sharp(await page.screenshot()).png({ compressionLevel: 9, palette: true, quality: 100 }).toBuffer()
-    writeFileSync(join(OUT, name), png)
-    bytes += png.length
-    const media = [
-      `(prefers-color-scheme: ${scheme})`,
-      `(device-width: ${s.w}px)`,
-      `(device-height: ${s.h}px)`,
-      `(-webkit-device-pixel-ratio: ${SCALE})`,
-      '(orientation: portrait)',
-    ]
-    links.push(`    <link rel="apple-touch-startup-image" media="${media.join(' and ')}" href="/launch/${name}" />`)
-    await context.close()
+try {
+  for (const s of SCREENS) {
+    for (const scheme of ['light', 'dark']) {
+      const context = await browser.newContext({ viewport: { width: s.w, height: s.h }, deviceScaleFactor: SCALE, colorScheme: scheme })
+      const page = await context.newPage()
+      const cdp = await context.newCDPSession(page)
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: s.top, bottom: 34, left: 0, right: 0 } })
+      const res = await page.goto(`${BASE}/?preview=launch&still`)
+      if (!res?.ok()) throw new Error(`Dev server not reachable at ${BASE} (start it with npm run dev).`)
+      await page.waitForSelector('[aria-busy]')
+      await page.waitForTimeout(300)
+      const name = `launch-${s.w * SCALE}x${s.h * SCALE}-${scheme}.png`
+      const png = await shrink(await page.screenshot())
+      writeFileSync(join(TMP, name), png)
+      bytes += png.length
+      const media = [
+        `(prefers-color-scheme: ${scheme})`,
+        `(device-width: ${s.w}px)`,
+        `(device-height: ${s.h}px)`,
+        `(-webkit-device-pixel-ratio: ${SCALE})`,
+        '(orientation: portrait)',
+      ]
+      links.push(`    <link rel="apple-touch-startup-image" media="${media.join(' and ')}" href="/launch/${name}" />`)
+      await context.close()
+    }
   }
+} catch (err) {
+  await browser.close()
+  rmSync(TMP, { recursive: true, force: true })
+  console.error(err instanceof Error ? err.message : err)
+  process.exit(1)
 }
 await browser.close()
+rmSync(OUT, { recursive: true, force: true })
+renameSync(TMP, OUT)
 
 const index = join(ROOT, 'index.html')
 const html = readFileSync(index, 'utf8')

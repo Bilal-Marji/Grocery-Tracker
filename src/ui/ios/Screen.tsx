@@ -98,17 +98,18 @@ export function CenteredScreen({ children }: { children: ReactNode }) {
 
 /**
  * Loading skeleton while the session or household loads: the empty shape of Today (large title,
- * three summary cards, the tab bar). The installed app's launch images in public/launch are
- * screenshots of this (`npm run launch-images`), so opening hands over without a jump.
- * `still` turns off the pulse for those screenshots.
+ * three summary cards, the tab bar), with a highlight sweeping across each shape (a gentle pulse
+ * with Reduce Motion). The installed app's launch images in public/launch are screenshots of this
+ * (`npm run launch-images`), so opening hands over without a jump. `still` stops all of it for
+ * those screenshots.
  */
 export function LaunchScreen({ still = false }: { still?: boolean }) {
-  const bar = 'rounded-full bg-fill'
+  const bar = `rounded-full bg-skeleton ${still ? '' : 'shimmer'}`
   const card = 'flex flex-col gap-3 rounded-group bg-surface px-4 py-3.5'
   return (
     <div className="min-h-dvh" aria-busy="true">
       <span className="sr-only">Loading</span>
-      <div aria-hidden className={still ? undefined : 'animate-pulse'}>
+      <div aria-hidden className={still ? undefined : 'reduce-motion:animate-pulse'}>
         <div className="box-content h-11 pt-[env(safe-area-inset-top)]" />
         {/* Sizes follow Today's usual layout (title, date, greeting, Next Trip, Quick check, Grocery List). */}
         <div className="mx-auto flex max-w-xl flex-col gap-8 px-4">
@@ -156,7 +157,7 @@ export function LaunchScreen({ still = false }: { still?: boolean }) {
           <div className="flex w-full max-w-sm gap-1 rounded-full bg-material p-1.5 shadow-card ring-[0.5px] ring-separator">
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="flex min-h-[54px] flex-1 flex-col items-center justify-center gap-1.5">
-                <div className="size-6 rounded-full bg-fill" />
+                <div className={`size-6 ${bar}`} />
                 <div className={`h-2 w-10 ${bar}`} />
               </div>
             ))}
