@@ -14,9 +14,9 @@ export default defineConfig({
       injectRegister: 'script',
       includeAssets: ['favicon.svg', 'apple-touch-icon-180x180.png', 'robots.txt'],
       manifest: {
-        name: 'Grocery Tracker',
+        name: 'Groceries',
         short_name: 'Groceries',
-        description: 'Household grocery inventory and living shopping list',
+        description: 'The grocery list that fills itself.',
         lang: 'en',
         start_url: '/',
         scope: '/',
