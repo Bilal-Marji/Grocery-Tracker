@@ -48,3 +48,9 @@ export function parsePrice(input: string): number | null | undefined {
   if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return undefined
   return Math.round(parseFloat(cleaned) * 100)
 }
+
+/** "Added 6 · already had Milk and Eggs", for a staples batch where some were already there. */
+export function skippedMessage(added: number, skipped: string[]): string {
+  const names = skipped.length <= 2 ? skipped.join(' and ') : `${skipped.slice(0, 2).join(', ')} and ${skipped.length - 2} more`
+  return added === 0 ? `You already had ${skipped.length === 1 ? 'that' : 'all of those'}` : `Added ${added} · already had ${names}`
+}

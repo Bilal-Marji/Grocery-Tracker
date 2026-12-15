@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatBase, formatOnHand, formatPackages, parsePrice } from './format'
+import { formatBase, formatOnHand, formatPackages, parsePrice, skippedMessage } from './format'
 
 describe('formatting', () => {
   it('formats base units', () => {
@@ -42,5 +42,15 @@ describe('formatting estimates', () => {
   it('says "Not sure yet" instead of "NaN left" for a non-finite amount', () => {
     expect(formatOnHand(Number.NaN, 'count', null)).toBe('Not sure yet')
     expect(formatOnHand(Number.POSITIVE_INFINITY, 'ml', null, true)).toBe('Not sure yet')
+  })
+})
+
+describe('staples that were already there', () => {
+  it('says what was added and what was skipped, briefly', () => {
+    expect(skippedMessage(6, ['Milk'])).toBe('Added 6 · already had Milk')
+    expect(skippedMessage(4, ['Milk', 'Eggs'])).toBe('Added 4 · already had Milk and Eggs')
+    expect(skippedMessage(2, ['Milk', 'Eggs', 'Bread', 'Butter'])).toBe('Added 2 · already had Milk, Eggs and 2 more')
+    expect(skippedMessage(0, ['Milk'])).toBe('You already had that')
+    expect(skippedMessage(0, ['Milk', 'Eggs'])).toBe('You already had all of those')
   })
 })

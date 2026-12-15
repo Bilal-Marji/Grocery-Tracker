@@ -12,6 +12,8 @@ import { finishTripOnce, type FinishOutcome } from './finishTrip'
 import { forecastItems, stockItems, toEvent, toItem, type EventRow, type Item, type ItemRow, type Override, type Store, type Trip } from './model'
 
 export interface NewItem {
+  /** Picked once when the form opens, so a retry after a lost answer doesn't add it twice. */
+  id?: string
   name: string
   brand: string | null
   storeId: string | null
@@ -29,7 +31,22 @@ export interface NewItem {
   initial: 'have' | 'low' | 'out' | 'unknown'
 }
 
-export type ItemPatch = Partial<Omit<NewItem, 'initial'>> & {
+/** One package size as saved: the id is picked by the app (new sizes too), so retries are safe. */
+export interface SizeDraft {
+  id: string
+  label: string
+  qty: number
+  isDefault: boolean
+}
+
+export interface AddResult {
+  /** A friendly message when nothing was saved, else null. */
+  error: string | null
+  /** Names the household already had, so they were skipped. */
+  skipped: string[]
+}
+
+export type ItemPatch = Partial<Omit<NewItem, 'initial' | 'id'>> & {
   /** Running-low line in base units; 0 = automatic for the household. */
   minOnHand?: number
 }
@@ -60,10 +77,13 @@ export interface HouseholdData {
   storeById: Map<string, Store>
   logEvent: (itemId: string, type: EventType, qtyBase?: number | null, options?: LogOptions) => Promise<string | null>
   undoEvent: (event: InventoryEvent) => Promise<void>
-  /** Resolves to null when saved, or to a friendly message saying what went wrong. */
-  addItems: (items: NewItem[]) => Promise<string | null>
-  /** Resolves to null when saved, or to a friendly message saying what went wrong. */
-  updateItem: (item: Item, patch: ItemPatch) => Promise<string | null>
+  /** Adds them all in one database call (all or nothing); names already in the household are skipped. */
+  addItems: (items: NewItem[]) => Promise<AddResult>
+  /**
+   * Saves the changes and, when given, the item's full list of sizes, in one database call.
+   * Resolves to null when saved, or to a friendly message saying what went wrong.
+   */
+  updateItem: (item: Item, patch: ItemPatch, sizes?: SizeDraft[]) => Promise<string | null>
   archiveItem: (itemId: string) => Promise<void>
   setOverride: (itemId: string, action: OverrideAction, qtyPackages?: number | null) => Promise<void>
   clearOverride: (itemId: string) => Promise<void>
@@ -294,14 +314,13 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
   )
 
   const addItems = useCallback(
-    async (newItems: NewItem[]) =>
-      attempt(async () => {
-        const now = new Date().toISOString()
-        const rows = newItems.map((n) => ({ id: crypto.randomUUID(), n }))
-        const itemsRes = await client.from('item').insert(
-          rows.map(({ id, n }) => ({
-            id,
-            household_id: householdId,
+    async (newItems: NewItem[]): Promise<AddResult> => {
+      let skipped: string[] = []
+      const error = await attempt(async () => {
+        const { data, error } = await client.rpc('add_items', {
+          p_household_id: householdId,
+          p_items: newItems.map((n) => ({
+            id: n.id ?? crypto.randomUUID(),
             name: n.name.trim(),
             brand: n.brand?.trim() || null,
             store_id: n.storeId,
@@ -312,31 +331,22 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
             perishable: n.perishable,
             shelf_life_days: n.shelfLifeDays,
             prior_days_per_package: n.priorDaysPerPackage,
+            package_label: n.packageLabel.trim() || 'Pack',
+            package_qty: n.packageQty,
+            initial: n.initial,
           })),
-        )
-        if (itemsRes.error) throw itemsRes.error
-        const pkgRes = await client.from('package_size').insert(
-          rows.map(({ id, n }) => ({ household_id: householdId, item_id: id, label: n.packageLabel.trim() || 'Pack', base_qty: n.packageQty, is_default: true })),
-        )
-        if (pkgRes.error) throw pkgRes.error
-        const initial = rows.flatMap(({ id, n }) => {
-          const base = { household_id: householdId, item_id: id, occurred_at: now, source: 'setup' }
-          if (n.initial === 'have') return [{ ...base, id: crypto.randomUUID(), type: 'count', qty_base: n.packageQty }]
-          if (n.initial === 'out') return [{ ...base, id: crypto.randomUUID(), type: 'empty' }]
-          if (n.initial === 'low') return [{ ...base, id: crypto.randomUUID(), type: 'low' }]
-          return []
         })
-        if (initial.length) {
-          const evRes = await client.from('inventory_event').insert(initial)
-          if (evRes.error) throw evRes.error
-        }
+        if (error) throw error
+        skipped = ((data as { skipped?: string[] } | null)?.skipped ?? []).filter((x): x is string => typeof x === 'string')
         await load()
-      }),
+      })
+      return { error, skipped: error ? [] : skipped }
+    },
     [client, householdId, load, attempt],
   )
 
   const updateItem = useCallback(
-    async (item: Item, patch: ItemPatch) =>
+    async (item: Item, patch: ItemPatch, sizes?: SizeDraft[]) =>
       attempt(async () => {
         const row: Record<string, unknown> = {}
         if (patch.name !== undefined) row.name = patch.name.trim()
@@ -350,21 +360,21 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
         if (patch.shelfLifeDays !== undefined) row.shelf_life_days = patch.shelfLifeDays
         if (patch.priorDaysPerPackage !== undefined) row.prior_days_per_package = patch.priorDaysPerPackage
         if (patch.minOnHand !== undefined) row.min_on_hand = patch.minOnHand
-        if (Object.keys(row).length) {
-          const { error } = await client.from('item').update(row).eq('id', item.id)
-          if (error) throw error
-        }
-        if (patch.packageLabel !== undefined || patch.packageQty !== undefined) {
-          const label = (patch.packageLabel ?? item.pkg?.label ?? 'Pack').trim() || 'Pack'
-          const qty = patch.packageQty ?? item.pkg?.qty ?? 1
-          const { error } = item.pkg
-            ? await client.from('package_size').update({ label, base_qty: qty }).eq('id', item.pkg.id)
-            : await client.from('package_size').insert({ household_id: householdId, item_id: item.id, label, base_qty: qty, is_default: true })
-          if (error) throw error
-        }
+        // Only the default size changed (no full list given): keep the others as they are.
+        const list =
+          sizes ??
+          (patch.packageLabel !== undefined || patch.packageQty !== undefined
+            ? withDefaultSize(item, (patch.packageLabel ?? item.pkg?.label ?? 'Pack').trim() || 'Pack', patch.packageQty ?? item.pkg?.qty ?? 1)
+            : null)
+        const { error } = await client.rpc('save_item', {
+          p_item_id: item.id,
+          p_patch: row,
+          p_sizes: list?.map((x) => ({ id: x.id, label: x.label.trim() || 'Pack', base_qty: x.qty, is_default: x.isDefault })) ?? null,
+        })
+        if (error) throw error
         await load()
       }),
-    [client, householdId, load, attempt],
+    [client, load, attempt],
   )
 
   const archiveItem = useCallback(
@@ -524,4 +534,10 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
     clearError: () => setError(null),
     pendingCount,
   }
+}
+
+/** The item's sizes with the default one changed (or added when it has none). */
+function withDefaultSize(item: Item, label: string, qty: number): SizeDraft[] {
+  const others = item.pkgs.filter((p) => p.id !== item.pkg?.id).map((p) => ({ id: p.id, label: p.label, qty: p.qty, isDefault: false }))
+  return [{ id: item.pkg?.id ?? crypto.randomUUID(), label, qty, isDefault: true }, ...others]
 }
