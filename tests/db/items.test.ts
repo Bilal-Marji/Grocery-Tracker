@@ -271,3 +271,22 @@ describe('save_item', () => {
     expect(await sizesOf(milkId)).toEqual([{ id: cartonId, label: '2 L carton', base_qty: '2000', is_default: true }])
   })
 })
+
+describe('a household going away takes its items and sizes with it', () => {
+  it('the last member leaving removes the items and every size, usual one included', async () => {
+    const LONER = '00000000-0000-4000-8000-000000000034'
+    await addUser(db, LONER, 'loner@example.com')
+    const [home] = await as<{ id: string }>(db, LONER, `select public.create_household('Cabin', 'Jordan', 'UTC', 1) as id`)
+    const rice = newItem('Rice', { base_unit: 'g', package_label: '1 kg bag', package_qty: 1000, perishable: false, shelf_life_days: null })
+    await addItems(LONER, home!.id, [rice])
+    const carton = (await db.query<{ id: string }>(`select id from public.package_size where item_id = $1`, [rice.id])).rows[0]!.id
+    await saveItem(LONER, rice.id, {}, [
+      { id: carton, label: '1 kg bag', base_qty: 1000, is_default: true },
+      { id: uuid(), label: '5 kg bag', base_qty: 5000, is_default: false },
+    ])
+    await as(db, LONER, `select public.leave_household()`)
+    expect(await count(`public.household where id = $1`, [home!.id])).toBe(0)
+    expect(await count(`public.item where id = $1`, [rice.id])).toBe(0)
+    expect(await count(`public.package_size where item_id = $1`, [rice.id])).toBe(0)
+  })
+})

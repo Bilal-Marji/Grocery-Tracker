@@ -21,7 +21,7 @@ describe('friendlyError', () => {
   })
 
   it('explains item save errors in plain words', () => {
-    expect(friendlyError({ message: 'item not found' })).toMatch(/isn't here any more/)
+    expect(friendlyError({ message: 'item not found' })).toMatch(/can't change that item/)
     expect(friendlyError({ message: 'an item needs a usual size' })).toMatch(/usual one/)
     expect(friendlyError({ message: 'new row for relation "package_size" violates check constraint "package_size_label_check"' })).toMatch(/40 characters/)
     expect(friendlyError({ message: 'new row for relation "item" violates check constraint "item_name_check"' })).toMatch(/60 characters/)

@@ -70,7 +70,8 @@ pin, dismiss, adjust quantity) are stored, one row per item per trip, so duplica
 Writes that touch several rows go through one database call each, so they save completely or not
 at all: `add_items` and `save_item` (an item with its sizes and starting state), `finish_trip`, and
 the membership calls. RLS limits every row to household members, Postgres enforces per-person rate
-limits and per-household caps on every write, and the anonymous role can only call `keepalive()`.
+limits on adding and changing rows and caps on everything a household can grow, and the anonymous
+role can only call `keepalive()`.
 
 ## One-time setup
 

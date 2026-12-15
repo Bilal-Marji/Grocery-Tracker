@@ -4,9 +4,10 @@
 --    size someone else added while the form was open was deleted (last save won). The app now sends
 --    the ids it loaded (p_seen_sizes); sizes it never saw are kept. Without p_seen_sizes (an older
 --    copy of the app) it behaves as before.
--- 2. Every item keeps exactly one usual (default) size. The unique index already stops a second
---    default; now no change, from any path, can leave an item with none. Checked when the
---    transaction commits, so save_item can clear and reset the default in between.
+-- 2. An item keeps its usual (default) size. The unique index already stops a second default; now
+--    no update or delete of a size, from any path, can take the last one away. Checked when the
+--    transaction commits, so save_item can clear and reset the default in between. (A size-less
+--    item inserted straight into the table isn't caught; the app reads its first size as usual.)
 
 drop function public.save_item(uuid, jsonb, jsonb);
 

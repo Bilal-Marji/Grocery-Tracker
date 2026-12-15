@@ -29,8 +29,9 @@ export function friendlyError(error: unknown): string {
   if (/at most 150 purchases/i.test(message)) return 'That trip has more than 150 items. Finish it in two goes.'
   if (/unknown time zone/i.test(message)) return "That time zone isn't one we recognise."
   // Item saves (add_items / save_item) and the limits on item fields.
-  if (/item not found/i.test(message)) return "That item isn't here any more. Someone may have removed it."
-  if (/not a member of this household/i.test(message)) return "You're not part of that household any more."
+  if (/item not found/i.test(message)) return "You can't change that item any more. Try refreshing."
+  // Raised for the caller (adding items) and for the person acted on (removing, roles, ownership).
+  if (/not a member of this household/i.test(message)) return "Someone here isn't in the household any more. Refresh and try again."
   if (/between 1 and 10 sizes/i.test(message)) return 'An item can have up to 10 sizes.'
   if (/exactly one size must be the default|needs a usual size/i.test(message)) return 'Pick one size as the usual one.'
   if (/between 1 and 50 items/i.test(message)) return 'Add up to 50 items at a time.'
