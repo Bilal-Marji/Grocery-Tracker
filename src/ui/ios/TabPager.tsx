@@ -138,6 +138,7 @@ export function TabPager<K extends string>({
               ref={(el) => pageRef?.(key, el)}
               data-scroll-root
               role="tabpanel"
+              id={`panel-${key}`}
               aria-hidden={!active}
               inert={!active}
               className="h-full shrink-0 touch-pan-y overflow-y-auto overscroll-contain"

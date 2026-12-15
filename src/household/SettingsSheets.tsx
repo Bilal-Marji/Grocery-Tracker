@@ -406,7 +406,7 @@ function ConfirmBlock({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <p className="px-4 text-[15px] text-label-2">{text}</p>
+      <p className="px-4 text-subhead text-label-2">{text}</p>
       <Button variant={destructive ? 'destructive' : 'filled'} busy={busy} onClick={onConfirm}>
         {label}
       </Button>
