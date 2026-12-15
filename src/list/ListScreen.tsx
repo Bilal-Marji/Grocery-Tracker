@@ -39,6 +39,9 @@ export function ListScreen({
   const [adding, setAdding] = useState(false)
   const shopping = Boolean(data.trip?.startedAt)
   const store = data.trip?.storeId ? data.storeById.get(data.trip.storeId)?.name : null
+  // Close calls are already rows on this list (marked "close call"): only ask here about the rest.
+  const onList = new Set(data.list.map((e) => e.itemId))
+  const checksOffList = data.checks.filter((id) => !onList.has(id))
 
   // While shopping, group by usual store so the current store's items come first.
   const sections = groupEntries(data, shopping)
@@ -61,9 +64,9 @@ export function ListScreen({
         Add to List
       </Button>
 
-      {!shopping && data.checks.length > 0 && (
+      {!shopping && checksOffList.length > 0 && (
         <InsetGroup header="Check before you go" footer="The app isn't sure about these. A quick look keeps the list honest.">
-          {data.checks.map((id) => {
+          {checksOffList.map((id) => {
             const item = data.itemById.get(id)
             return item ? <CheckRow key={id} item={item} forecast={data.forecasts.get(id)} data={data} onOpen={() => onOpenItem(item)} onLogged={onLogged} /> : null
           })}

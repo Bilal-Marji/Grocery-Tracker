@@ -197,6 +197,29 @@ describe('close calls', () => {
     expect(list).toMatchObject([{ itemId: 'rice', reason: 'predicted' }])
   })
 
+  it('is not a close call when it needs buying either way (only how soon is in doubt)', () => {
+    // An essential on a 3-day guess holding 2 packs counted 3 days ago: this trip or sooner, never "skip it".
+    const f = forecastItem({ ...rice, priorDaysPerPackage: 3, importance: 'essential' }, [{ ...ev('count', 2000, 3), itemId: 'rice' }], ctx)
+    expect(['trip', 'buy_soon']).toContain(f.advice)
+    expect(f.closeCall).toBe(false)
+    expect(f.reason).not.toContain('close call')
+  })
+
+  it('asks about items that are off the list before close calls that are already on it', () => {
+    // Five essential close calls (on the list) and one normal item the app isn't sure about (off it).
+    const closeCalls = ['cc0', 'cc1', 'cc2', 'cc3', 'cc4']
+    const forecasts = new Map<string, ReturnType<typeof forecastItem>>(
+      closeCalls.map((id) => [id, forecastItem({ ...rice, id, importance: 'essential' }, [{ ...ev('count', 1000, 2), itemId: id }], ctx)]),
+    )
+    forecasts.set('unsure', forecastItem({ ...rice, id: 'unsure', priorDaysPerPackage: 21 }, [{ ...ev('count', 1000, 2), itemId: 'unsure' }], ctx))
+    expect(closeCalls.every((id) => forecasts.get(id)?.closeCall)).toBe(true)
+    expect(forecasts.get('unsure')?.advice).toBe('check')
+    const items = [...closeCalls.map((id) => ({ id, importance: 'essential' as const, archived: false })), { id: 'unsure', importance: 'normal' as const, archived: false }]
+    const picked = checkThese(items, forecasts, new Set(closeCalls))
+    expect(picked[0]).toBe('unsure')
+    expect(picked).toHaveLength(5)
+  })
+
   it('asks about a close call while it is on the list, not after someone removed it', () => {
     const forecasts = new Map([['rice', forecastItem(rice, counted(2), ctx)]])
     const items = [{ id: 'rice', importance: 'normal' as const, archived: false }]
