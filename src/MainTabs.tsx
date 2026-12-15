@@ -3,7 +3,6 @@ import { House, ListChecks, Refrigerator, Users } from 'lucide-react'
 import type { Client } from './lib/supabase'
 import type { HouseholdData } from './data/useHouseholdData'
 import type { Item } from './data/model'
-import { savePackages } from './data/packages'
 import type { Membership } from './household/api'
 import type { MembersState } from './household/useMembers'
 import { HouseholdScreen } from './household/HouseholdScreen'
@@ -14,6 +13,7 @@ import { useTripTicks } from './list/useTripTicks'
 import { ItemFormSheet } from './pantry/ItemFormSheet'
 import { ItemSheet } from './pantry/ItemSheet'
 import { usePrices } from './data/usePrices'
+import { skippedMessage } from './domain/format'
 import { PantryScreen } from './pantry/PantryScreen'
 import { StaplesSheet } from './pantry/StaplesSheet'
 import { Toast } from './ui/ios/Controls'
@@ -220,21 +220,27 @@ export function MainTabs({
         onClose={() => setFormItem(null)}
         onAddStore={data.addStore}
         peopleCount={membership.peopleCount}
-        onSavePackages={async (desired) => {
-          if (formItem === 'new' || formItem === null) return
-          // Realtime on package_size refreshes the item afterwards.
-          await savePackages(client, membership.householdId, formItem.id, formItem.pkgs, desired).catch(() => undefined)
-        }}
-        onSave={async (value) => {
+        onSave={async (value, sizes) => {
           if (formItem === 'new' || formItem === null) {
-            const failed = await data.addItems([value])
-            if (!failed) showToast(`${value.name} added`)
-            return failed
+            const { error, skipped } = await data.addItems([value])
+            if (error) return error
+            if (skipped.length) return `You already have ${value.name.trim()}. Pick another name, or edit that one.`
+            showToast(`${value.name} added`)
+            return null
           }
-          return data.updateItem(formItem, value)
+          return data.updateItem(formItem, value, sizes)
         }}
       />
-      <StaplesSheet open={staples} onClose={() => setStaples(false)} onAdd={data.addItems} peopleCount={membership.peopleCount} />
+      <StaplesSheet
+        open={staples}
+        onClose={() => setStaples(false)}
+        onAdd={async (items) => {
+          const { error, skipped } = await data.addItems(items)
+          if (!error && skipped.length) showToast(skippedMessage(items.length - skipped.length, skipped))
+          return error
+        }}
+        peopleCount={membership.peopleCount}
+      />
       <StartTripSheet
         open={startTrip}
         data={data}

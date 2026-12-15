@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Item, Store } from '../data/model'
-import type { NewItem } from '../data/useHouseholdData'
-import type { PackageDraft } from '../data/packages'
+import type { NewItem, SizeDraft } from '../data/useHouseholdData'
 import { LOCATION_LABEL, type BaseUnit, type Importance, type Location, type TrackingMode } from '../domain/staples'
 import { Button } from '../ui/ios/Button'
 import { Segmented } from '../ui/ios/Controls'
@@ -14,6 +13,8 @@ const ADD_STORE = '__add_store__'
 const ANY_STORE = ''
 
 interface Draft {
+  /** The new item's id, picked when the form opens so a retry can't add it twice. */
+  id: string
   name: string
   brand: string
   storeId: string
@@ -25,15 +26,18 @@ interface Draft {
   shelfLifeDays: number
   /** Days one package usually lasts; 0 = smart guess. */
   priorDays: number
+  /** The default size's id (an existing one, or picked now for a new one). */
+  packageId: string
   packageLabel: string
   packageQty: string
-  /** Other sizes besides the default (the default is packageLabel/packageQty). */
-  extras: { id?: string; label: string; qty: string }[]
+  /** Other sizes besides the default (the default is packageLabel/packageQty). Ids work like packageId. */
+  extras: { id: string; label: string; qty: string }[]
   initial: NewItem['initial']
 }
 
 function draftFrom(item: Item | null): Draft {
   return {
+    id: item?.id ?? crypto.randomUUID(),
     name: item?.name ?? '',
     brand: item?.brand ?? '',
     storeId: item?.storeId ?? ANY_STORE,
@@ -44,6 +48,7 @@ function draftFrom(item: Item | null): Draft {
     perishable: item?.perishable ?? true,
     shelfLifeDays: item?.shelfLifeDays ?? 7,
     priorDays: item?.priorDaysPerPackage ?? 0,
+    packageId: item?.pkg?.id ?? crypto.randomUUID(),
     packageLabel: item?.pkg?.label ?? '',
     packageQty: String(item?.pkg?.qty ?? 1),
     extras: (item?.pkgs ?? []).filter((p) => p.id !== item?.pkg?.id).map((p) => ({ id: p.id, label: p.label, qty: String(p.qty) })),
@@ -60,16 +65,16 @@ export function ItemFormSheet({
   onSave,
   onAddStore,
   peopleCount,
-  onSavePackages,
 }: {
-  /** Persists all sizes for an existing item (see savePackages). Without it, extra sizes are hidden. */
-  onSavePackages?: (desired: PackageDraft[]) => Promise<unknown>
   open: boolean
   item: Item | null
   stores: Store[]
   onClose: () => void
-  /** Resolves to a message when saving failed: the form stays open, keeps what was typed and shows it. */
-  onSave: (value: NewItem) => Promise<string | null | void>
+  /**
+   * Resolves to a message when saving failed: the form stays open, keeps what was typed and shows it.
+   * When editing, `sizes` is the item's full list of package sizes, saved together with the item.
+   */
+  onSave: (value: NewItem, sizes?: SizeDraft[]) => Promise<string | null | void>
   onAddStore: (name: string) => Promise<Store | null>
   peopleCount: number
 }) {
@@ -101,7 +106,14 @@ export function ItemFormSheet({
     if (!Number.isFinite(qty) || qty <= 0) return setError('The package amount needs to be a number above zero.')
     setError(null)
     setBusy(true)
+    const sizes: SizeDraft[] | undefined = item
+      ? [
+          { id: d.packageId, label: d.packageLabel || 'Pack', qty, isDefault: true },
+          ...d.extras.filter((x) => Number(x.qty) > 0).map((x) => ({ id: x.id, label: x.label, qty: Number(x.qty), isDefault: false })),
+        ]
+      : undefined
     const failed = await onSave({
+      id: d.id,
       name: d.name,
       brand: d.brand || null,
       storeId: d.storeId || null,
@@ -115,15 +127,10 @@ export function ItemFormSheet({
       packageLabel: d.packageLabel || (d.baseUnit === 'count' && qty === 1 ? d.name : 'Pack'),
       packageQty: qty,
       initial: d.initial,
-    })
+    }, sizes)
     if (failed) {
       setBusy(false)
       return setError(failed)
-    }
-    if (item && onSavePackages) {
-      const main = { id: item.pkg?.id, label: d.packageLabel || 'Pack', qty, isDefault: true }
-      const extras = d.extras.filter((x) => Number(x.qty) > 0).map((x) => ({ id: x.id, label: x.label, qty: Number(x.qty), isDefault: false }))
-      await onSavePackages([main, ...extras])
     }
     setBusy(false)
     onClose()
@@ -193,17 +200,23 @@ export function ItemFormSheet({
           value={d.packageQty}
           onChange={(e) => set('packageQty', e.target.value.replace(/[^\d.]/g, ''))}
         />
-        {item && onSavePackages && (
+        {item && (
           <>
             {d.extras.map((x, i) => (
-              <div key={x.id ?? `new-${i}`}>
+              <div key={x.id}>
                 <TextFieldCell label="Other Size" placeholder="e.g. 1 L carton" value={x.label} maxLength={40} onChange={(e) => set('extras', d.extras.map((y, j) => (j === i ? { ...y, label: e.target.value } : y)))} />
                 <TextFieldCell label="Amount" inputMode="decimal" value={x.qty} onChange={(e) => set('extras', d.extras.map((y, j) => (j === i ? { ...y, qty: e.target.value.replace(/[^\d.]/g, '') } : y)))} />
                 <div className="flex justify-end gap-2 px-4 py-1">
                   <Button
                     variant="plain"
                     onClick={() =>
-                      setD((prev) => ({ ...prev, packageLabel: x.label, packageQty: x.qty, extras: prev.extras.map((y, j) => (j === i ? { ...y, label: prev.packageLabel, qty: prev.packageQty } : y)) }))
+                      setD((prev) => ({
+                        ...prev,
+                        packageId: x.id,
+                        packageLabel: x.label,
+                        packageQty: x.qty,
+                        extras: prev.extras.map((y, j) => (j === i ? { id: prev.packageId, label: prev.packageLabel, qty: prev.packageQty } : y)),
+                      }))
                     }
                   >
                     Make Default
@@ -215,7 +228,7 @@ export function ItemFormSheet({
               </div>
             ))}
             <div className="px-4 py-1">
-              <Button variant="plain" onClick={() => set('extras', [...d.extras, { label: '', qty: '1' }])}>
+              <Button variant="plain" onClick={() => set('extras', [...d.extras, { id: crypto.randomUUID(), label: '', qty: '1' }])}>
                 Add Another Size
               </Button>
             </div>

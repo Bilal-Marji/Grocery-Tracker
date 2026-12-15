@@ -148,7 +148,16 @@ function useFakeData(empty: boolean): HouseholdData {
     logEvent: async (itemId, type, qty = null, options = {}) => push(itemId, type, qty, null, options.occurredAt, options.durationDays ?? null),
     undoEvent: async (e) => void push(e.itemId, 'void', null, e.id),
     addItems: async (n: NewItem[]) => {
-      const added = n.map((x) => ({ ...x, id: crypto.randomUUID() }))
+      // Like the database: names the household already has are skipped.
+      const have = new Set(items.filter((i) => !i.archived).map((i) => i.name.trim().toLowerCase()))
+      const skipped: string[] = []
+      const fresh = n.filter((x) => {
+        const key = x.name.trim().toLowerCase()
+        if (have.has(key)) return skipped.push(x.name.trim()) === 0
+        have.add(key)
+        return true
+      })
+      const added = fresh.map((x) => ({ ...x, id: x.id ?? crypto.randomUUID() }))
       setItems((prev) => [
         ...prev,
         ...added.map((x) => ({
@@ -174,15 +183,16 @@ function useFakeData(empty: boolean): HouseholdData {
         if (x.initial === 'out') push(x.id, 'empty', null)
         if (x.initial === 'low') push(x.id, 'low', null)
       }
-      return null
+      return { error: null, skipped }
     },
-    updateItem: async (item, patch) => {
+    updateItem: async (item, patch, sizes) => {
       setItems((prev) =>
-        prev.map((i) =>
-          i.id === item.id
-            ? { ...i, ...patch, brand: patch.brand ?? i.brand, pkg: { id: i.pkg?.id ?? 'p', label: patch.packageLabel ?? i.pkg?.label ?? 'Pack', qty: patch.packageQty ?? i.pkg?.qty ?? 1 } }
-            : i,
-        ),
+        prev.map((i) => {
+          if (i.id !== item.id) return i
+          const pkgs = sizes ?? [{ id: i.pkg?.id ?? 'p', label: patch.packageLabel ?? i.pkg?.label ?? 'Pack', qty: patch.packageQty ?? i.pkg?.qty ?? 1, isDefault: true }]
+          const def = pkgs.find((p) => p.isDefault) ?? pkgs[0]!
+          return { ...i, ...patch, id: i.id, brand: patch.brand ?? i.brand, pkg: { id: def.id, label: def.label, qty: def.qty }, pkgs }
+        }),
       )
       return null
     },

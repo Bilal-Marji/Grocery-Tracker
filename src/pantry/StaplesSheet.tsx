@@ -37,12 +37,20 @@ export function StaplesSheet({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const errorRef = useRef<HTMLDivElement>(null)
+  /** One id per staple while the sheet is open, so a retry after a lost answer doesn't add it twice. */
+  const ids = useRef(new Map<string, string>())
+  const idFor = (key: string) => {
+    let id = ids.current.get(key)
+    if (!id) ids.current.set(key, (id = crypto.randomUUID()))
+    return id
+  }
 
   useEffect(() => {
     if (open) {
       setStep('pick')
       setBusy(false)
       setError(null)
+      ids.current = new Map()
     }
   }, [open])
 
@@ -65,7 +73,7 @@ export function StaplesSheet({
   async function finish(useSmart: boolean) {
     setError(null)
     setBusy(true)
-    const failed = await onAdd(chosen.map((s) => toNewItem(s, initial[s.key] ?? 'have', useSmart ? null : (lasts[s.key] ?? null))))
+    const failed = await onAdd(chosen.map((s) => ({ ...toNewItem(s, initial[s.key] ?? 'have', useSmart ? null : (lasts[s.key] ?? null)), id: idFor(s.key) })))
     setBusy(false)
     if (failed) return setError(failed)
     playSound('success')
@@ -84,7 +92,13 @@ export function StaplesSheet({
             Cancel
           </Button>
         ) : (
-          <Button variant="plain" onClick={() => setStep(back)}>
+          <Button
+            variant="plain"
+            onClick={() => {
+              setError(null)
+              setStep(back)
+            }}
+          >
             Back
           </Button>
         )
