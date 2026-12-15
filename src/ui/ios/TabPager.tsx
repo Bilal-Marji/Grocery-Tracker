@@ -144,7 +144,8 @@ export function TabPager<K extends string>({
         style={{
           width: `${keys.length * 100}%`,
           transform: `translate3d(calc(${(-index * 100) / keys.length}% + ${dragX}px), 0, 0)`,
-          transition: dragging || (reduceMotion && tabChanged) ? 'none' : reduceMotion ? 'transform 200ms ease-out' : 'transform 420ms var(--ease-ios)',
+          // While the new page fades in, the track must not glide (the fade re-renders right after the jump).
+          transition: dragging || (reduceMotion && (tabChanged || fadingIn !== null)) ? 'none' : reduceMotion ? 'transform 200ms ease-out' : 'transform 420ms var(--ease-ios)',
           willChange: dragging ? 'transform' : undefined,
         }}
       >
