@@ -6,12 +6,14 @@
 
 web
 
-(Installable PWA, used almost entirely from the iPhone home screen. Built as web, but the user made a native iOS look and feel binding; see Brand Commitments.)
+(Installable PWA, used almost entirely from the iPhone home screen. Built as web, but the user made a native iOS look and feel binding; see Brand Commitments. The signed-out welcome page and the Privacy and Terms pages are public web pages, also read on desktop, where the welcome page switches to two columns from 900px.)
 
 ## Users
 
+Anyone 13 or older can make an account, then start a household or join one by invite (up to 12 people per household). In a typical household:
+
 - **Primary (2 people):** the two adults who run the household's groceries. They use iPhones, often one-handed, standing at the fridge or pantry at home, and at the store during the shopping trip.
-- **Occasional (up to 2 more):** the other members of a 4-person household. They open the app rarely, usually to add one quick thing ("we're out of yogurt"). The app must be usable by them with no learning.
+- **Occasional (a few more):** the other people in the household. They open the app rarely, usually to add one quick thing ("we're out of yogurt"). The app must be usable by them with no learning.
 - Everyone in the household eats from the same inventory; the household shops mainly once a week (Sunday by default), with occasional top-up trips.
 
 ## Product Purpose
@@ -26,28 +28,33 @@ A household inventory that estimates itself between signals: it learns how fast 
 
 - Logging happens in seconds, mid-task (cooking, unpacking), so every update must take one or two taps.
 - Shopping trips start only when someone presses Start, on any day; trips can also be logged afterwards. The household shopping day is only the default date.
-- A partner joins by invitation and taps Join once.
-- Private household data; invite-only accounts.
+- Others join with an invite link or 8-character code (each works for 7 days, up to 10 active at once); the owner or an admin approves each request. Someone already in a household can ask to join another and moves over when approved.
+- Private household data: anyone can sign up, but only a household's members see its lists. Signed-out visitors see a welcome page; only it and the Privacy Policy and Terms of Use are open to search engines.
 
 ## Capabilities and Constraints
 
-- Shipped (Phase 0): email + password sign-in (no public sign-up), create or join a household, next-shopping-day display, member invites.
+- Shipped (accounts): public sign-up with email + password and a 6-digit email code, password reset by code, a robot check (Cloudflare Turnstile); create a household or ask to join one with an invite link or code; roles (owner, admins, members); leave a household, delete an account; next-shopping-day display.
 - Shipped (Phase 1): item setup, one-tap logging (used one, running low, finished, bought, exact count), inventory by location, living grocery list with manual add/remove/quantity, shopping mode, undo, live sync between phones.
 - Shipped (Phase 2): learned usage rates (starting guess per item, asked once with a smart-default option), day-by-day estimates for roughly-tracked items (labelled as estimates), "will it last until the trip" with confidence, a "Buy soon" section, suggested amounts with shelf-life caps, and a short "check these" list on Today and the List.
-- Later: price comparison across stores, reminders.
+- Shipped (prices): note what you paid on a trip; each item shows its unit price and the cheapest recent store, and the end-of-trip review shows what you last paid.
+- Shipped (front door): a welcome page with real screens of a sample household, Create Account or Sign In, Add to Home Screen steps in iPhone Safari, and plain-language Privacy Policy and Terms of Use for Ontario and Canada.
+- Later: reminders.
+- Limits per household: 12 people, 500 items, 60 stores, 10 package sizes per item.
 - Default package sizes are common Canadian sizes (dozen eggs, 454 g butter, 2 L milk), always editable.
 - Features will be added over time; the design system must extend without a redesign.
-- Stack: React + Vite + TypeScript + Tailwind, Supabase backend, Cloudflare static hosting.
+- Stack: React + Vite + TypeScript + Tailwind, Supabase backend, Cloudflare Workers static hosting.
 
 ## Brand Commitments
 
 - **Native iOS look and feel** (user requirement): the app should feel like a first-party Apple app on iPhone, following Apple's Human Interface Guidelines as far as the web allows.
 - **Voice: warm and playful.** Friendly, a little personality ("Uh oh, milk's almost gone!"), but still short and clear at a glance.
-- Name: Grocery Tracker (home-screen label "Groceries"). App icon: white basket on green (`public/favicon.svg`).
+- Name: Groceries (app, home screen, page titles and emails; the code repository is still called Grocery-Tracker). App icon: white basket on green (`public/favicon.svg`).
+- Free, with no ads and no analytics.
 
 ## Evidence on Hand
 
-- No real household inventory data yet; the household is set up with one owner. Do not fabricate usage history, items, or testimonials in the UI.
+- No real usage data to show. Do not fabricate usage history, items, or testimonials in the UI.
+- The welcome page shows a sample household with made-up names (Alex, Sam, Jordan), stores and brands, and says so.
 
 ## Product Principles
 

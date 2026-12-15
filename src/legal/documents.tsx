@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react'
 
-// The Privacy Policy and Terms of Use, in plain language. Written for this app and for Ontario and
-// Canada, using General Legal's free (CC0) attorney-drafted templates as the checklist of what to
-// cover; their US-only parts (California privacy law, US arbitration) are left out. Every claim
-// here must stay true of the app: update the text in the same change as any behaviour it describes.
+// The Privacy Policy and Terms of Use, in plain language, written for this app and for Ontario and
+// Canada. Every claim here must stay true of the app: update the text in the same change as any
+// behaviour it describes.
 
 export const CONTACT_EMAIL = 'mail.grocerytracker@gmail.com'
 export const LAST_UPDATED = 'December 15, 2026'

@@ -28,7 +28,7 @@ export const STAPLES: StapleTemplate[] = [
   { key: 'bread', name: 'Bread', group: 'Bread & produce', location: 'pantry', baseUnit: 'count', trackingMode: 'estimated', importance: 'essential', perishable: true, shelfLifeDays: 6, packageLabel: 'Loaf', packageQty: 1 },
   { key: 'lemons', name: 'Lemons', group: 'Bread & produce', location: 'fridge', baseUnit: 'count', trackingMode: 'counted', importance: 'normal', perishable: true, shelfLifeDays: 21, packageLabel: 'Lemon', packageQty: 1 },
   { key: 'bananas', name: 'Bananas', group: 'Bread & produce', location: 'pantry', baseUnit: 'count', trackingMode: 'counted', importance: 'normal', perishable: true, shelfLifeDays: 6, packageLabel: 'Bunch of 6', packageQty: 6 },
-  { key: 'apples', name: 'Apples', group: 'Bread & produce', location: 'fridge', baseUnit: 'count', trackingMode: 'counted', importance: 'normal', perishable: true, shelfLifeDays: 30, packageLabel: '3 lb bag', packageQty: 8 },
+  { key: 'apples', name: 'Apples', group: 'Bread & produce', location: 'fridge', baseUnit: 'count', trackingMode: 'counted', importance: 'normal', perishable: true, shelfLifeDays: 30, packageLabel: '1.5 kg bag', packageQty: 8 },
 ]
 
 export const LOCATION_LABEL: Record<Location, string> = {
