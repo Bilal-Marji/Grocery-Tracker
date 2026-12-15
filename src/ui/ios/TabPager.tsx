@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useReducedMotion } from '../../lib/motion'
 
 const LOCK = 10 // px before deciding horizontal vs vertical
 const EDGE = 28 // px from the screen edge where a swipe always means "change tab"
@@ -31,6 +32,14 @@ export function TabPager<K extends string>({
   const rootRef = useRef<HTMLDivElement>(null)
   const g = useRef<{ x: number; y: number; t: number; lastX: number; lastT: number; v: number; lock: 'h' | 'v' | null; moved: boolean } | null>(null)
   const suppressClick = useRef(false)
+  const reduceMotion = useReducedMotion()
+  // Reduce Motion: a new tab doesn't slide in; the track jumps and the page fades in (page-fade).
+  // Only a swipe that stays on the same tab glides back, finishing what the finger started.
+  const shownIndex = useRef(index)
+  const tabChanged = shownIndex.current !== index
+  useEffect(() => {
+    shownIndex.current = index
+  }, [index])
 
   // Keep the settled position correct on rotation / resize.
   useEffect(() => {
@@ -126,7 +135,7 @@ export function TabPager<K extends string>({
         style={{
           width: `${keys.length * 100}%`,
           transform: `translate3d(calc(${(-index * 100) / keys.length}% + ${dragX}px), 0, 0)`,
-          transition: dragging ? 'none' : 'transform 420ms var(--ease-ios)',
+          transition: dragging || (reduceMotion && tabChanged) ? 'none' : reduceMotion ? 'transform 200ms ease-out' : 'transform 420ms var(--ease-ios)',
           willChange: dragging ? 'transform' : undefined,
         }}
       >
@@ -142,7 +151,7 @@ export function TabPager<K extends string>({
               aria-hidden={!active}
               inert={!active}
               className="h-full shrink-0 touch-pan-y overflow-y-auto overscroll-contain"
-              style={{ width: `${100 / keys.length}%` }}
+              style={{ width: `${100 / keys.length}%`, animation: reduceMotion && active ? 'page-fade 200ms ease-out' : undefined }}
             >
               {render(key)}
             </div>

@@ -61,6 +61,12 @@
   }
 }
 
+/*
+ * Reduce Motion (src/lib/motion.ts sets the attribute from the phone's setting or the in-app switch).
+ * `reduce-motion:` utilities apply only while it is on.
+ */
+@custom-variant reduce-motion (&:where(:root[data-reduce-motion], :root[data-reduce-motion] *));
+
 @theme inline {
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --spacing: 4px;
@@ -215,13 +221,16 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-  }
+/*
+ * Reduce Motion keeps the fades and drops the movement: presses still dim but don't shrink, and the
+ * welcome phone fades in without rising. Sheets, tabs, the toast and check marks handle it themselves.
+ */
+:root[data-reduce-motion] .press:active:not(:disabled) {
+  transform: none;
+}
+
+:root[data-reduce-motion] .welcome-hero-device {
+  animation-name: welcome-fade;
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -235,6 +244,19 @@
   from {
     transform: translateY(28px) scale(0.97);
     opacity: 0.35;
+  }
+}
+
+@keyframes welcome-fade {
+  from {
+    opacity: 0.35;
+  }
+}
+
+/* Reduce Motion: a tab you switch to fades in where it is. */
+@keyframes page-fade {
+  from {
+    opacity: 0;
   }
 }
 

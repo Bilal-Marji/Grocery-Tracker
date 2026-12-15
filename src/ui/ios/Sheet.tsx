@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { playSound } from '../../lib/sound'
+import { useReducedMotion } from '../../lib/motion'
 
 // How many sheets are up. While any is, the app behind them is inert, so VoiceOver and the keyboard
 // stay inside the sheet (sheets render in a portal next to #root, never inside it).
@@ -36,6 +37,7 @@ export function Sheet({
   const [dragging, setDragging] = useState(false)
   const panelRef = useRef<HTMLDivElement>(null)
   const openerRef = useRef<HTMLElement | null>(null)
+  const reduceMotion = useReducedMotion()
   const drag = useRef<{ startY: number; lastY: number; lastT: number; velocity: number } | null>(null)
 
   useEffect(() => {
@@ -122,7 +124,11 @@ export function Sheet({
     }
   }
 
-  const translate = visible ? `${dragY}px` : '100%'
+  // Reduce Motion: the sheet fades in and out where it rests instead of rising. A drag still
+  // follows the finger, then the sheet fades from wherever it was let go.
+  const panelMotion = reduceMotion
+    ? { transform: `translateY(${dragY}px)`, opacity: visible ? 1 : 0, transition: dragging ? 'none' : 'opacity 250ms ease-out, transform 200ms ease-out' }
+    : { transform: `translateY(${visible ? `${dragY}px` : '100%'})`, transition: dragging ? 'none' : 'transform 420ms var(--ease-ios)' }
   return createPortal(
     <div data-no-pager className={`fixed inset-0 z-50 ${visible ? '' : 'pointer-events-none'}`} role="dialog" aria-modal="true" aria-label={title}>
       <button
@@ -136,10 +142,7 @@ export function Sheet({
         ref={panelRef}
         tabIndex={-1}
         className="absolute outline-none inset-x-0 bottom-0 mx-auto flex max-h-[92dvh] max-w-xl flex-col rounded-t-[28px] bg-bg shadow-card"
-        style={{
-          transform: `translateY(${translate})`,
-          transition: dragging ? 'none' : 'transform 420ms var(--ease-ios)',
-        }}
+        style={panelMotion}
       >
         <div
           className="shrink-0 touch-none select-none"

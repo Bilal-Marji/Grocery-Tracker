@@ -93,11 +93,13 @@ export function SwitchCell({
   label,
   subtitle,
   checked,
+  disabled,
   onChange,
 }: {
   label: string
   subtitle?: string
   checked: boolean
+  disabled?: boolean
   onChange: (next: boolean) => void
 }) {
   const id = useId()
@@ -113,6 +115,7 @@ export function SwitchCell({
           type="checkbox"
           {...{ switch: '' }}
           checked={checked}
+          disabled={disabled}
           onChange={(e) => onChange(e.target.checked)}
           // No size override: Safari draws the full-size native iOS switch (51 × 31 pt).
           className="shrink-0 accent-[var(--ios-tint-button)]"

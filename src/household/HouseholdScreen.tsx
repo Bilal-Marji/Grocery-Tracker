@@ -8,6 +8,7 @@ import { InlineError } from '../ui/ios/Feedback'
 import { Avatar, IconTile } from '../ui/ios/IconTile'
 import { Cell, InsetGroup, SwitchCell } from '../ui/ios/List'
 import { playSound, setSoundsEnabled, soundsEnabled } from '../lib/sound'
+import { appReducesMotion, setAppReducesMotion, useSystemReducesMotion } from '../lib/motion'
 import { LargeTitleScreen } from '../ui/ios/Screen'
 import { answerJoinRequest, createInviteCode, isAdminRole, revokeInviteCode, type Member, type Membership, type Role } from './api'
 import { WaitingCard, useMyJoinRequest } from './JoinRequest'
@@ -160,7 +161,7 @@ export function HouseholdScreen({
         />
       </InsetGroup>
       <InlineError message={members.error ?? inviteError} />
-      <SoundsGroup />
+      <ThisPhoneGroup />
 
       {myRequest.request && <WaitingCard request={myRequest.request} onCancel={myRequest.cancel} />}
 
@@ -222,18 +223,31 @@ function canManage(myRole: Role, member: Member, myId: string): boolean {
   return myRole === 'admin' && member.role === 'member'
 }
 
-/** Per-phone setting: stored on this device only, like the iOS keyboard-clicks switch. */
-function SoundsGroup() {
-  const [on, setOn] = useState(soundsEnabled)
+/** Per-phone settings: stored on this device only, like the iOS keyboard-clicks switch. */
+function ThisPhoneGroup() {
+  const [sounds, setSounds] = useState(soundsEnabled)
+  const [calm, setCalm] = useState(appReducesMotion)
+  const systemCalm = useSystemReducesMotion()
   return (
-    <InsetGroup footer="Just for this phone. Sounds follow your silent switch.">
+    <InsetGroup footer="Just for this phone. Sounds follow your silent switch. Reduce Motion fades screens in place instead of sliding them.">
       <SwitchCell
         label="Click Sounds"
-        checked={on}
+        checked={sounds}
         onChange={(next) => {
           setSoundsEnabled(next)
-          setOn(next)
+          setSounds(next)
           if (next) playSound('select')
+        }}
+      />
+      <SwitchCell
+        label="Reduce Motion"
+        subtitle={systemCalm ? "On in your phone's settings" : undefined}
+        checked={calm || systemCalm}
+        disabled={systemCalm}
+        onChange={(next) => {
+          setAppReducesMotion(next)
+          setCalm(next)
+          playSound('select')
         }}
       />
     </InsetGroup>

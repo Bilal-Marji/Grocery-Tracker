@@ -2,11 +2,13 @@ import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import { applyBoundedTextScale } from './lib/textScale'
+import { applyReducedMotion } from './lib/motion'
 import { unlockAudioOnFirstTap } from './lib/sound'
 import { keepAppUpdated } from './lib/appUpdate'
 import './index.css'
 
 applyBoundedTextScale()
+applyReducedMotion()
 unlockAudioOnFirstTap()
 // The service worker only exists in production builds (registerSW.js).
 if (import.meta.env.PROD) keepAppUpdated()
