@@ -79,7 +79,7 @@ export function Segmented<T extends string>({
             aria-checked={on}
             onPointerDown={() => playSound('select')}
             onClick={() => onChange(o.value)}
-            className={`min-h-8 flex-1 rounded-[7px] px-2 text-footnote font-semibold transition-[background-color,box-shadow] duration-200 ${
+            className={`hit-44 min-h-8 flex-1 rounded-[7px] px-2 text-footnote font-semibold transition-[background-color,box-shadow] duration-200 ${
               on ? 'bg-surface shadow-[0_1px_3px_rgb(0_0_0/0.12)] dark:bg-[#636366]' : ''
             }`}
           >
@@ -156,7 +156,7 @@ export function Toast({ message, id, action, onAction }: { message: ReactNode; i
               setVisible(false)
               onAction()
             }}
-            className="press min-h-9 rounded-full bg-tint-soft px-4 text-subhead font-semibold text-tint"
+            className="press hit-44 min-h-9 rounded-full bg-tint-soft px-4 text-subhead font-semibold text-tint"
           >
             {action}
           </button>

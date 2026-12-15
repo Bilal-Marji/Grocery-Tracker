@@ -96,10 +96,10 @@ export function WelcomeScreen({ invited, onCreate, onSignIn }: { invited: boolea
 
         <footer className="flex flex-col items-center gap-3 text-center text-footnote text-label-2">
           <nav className="flex gap-6" aria-label="Legal">
-            <a href="/privacy" className="text-tint underline-offset-2 hover:underline">
+            <a href="/privacy" className="hit-44 text-tint underline-offset-2 hover:underline">
               Privacy Policy
             </a>
-            <a href="/terms" className="text-tint underline-offset-2 hover:underline">
+            <a href="/terms" className="hit-44 text-tint underline-offset-2 hover:underline">
               Terms of Use
             </a>
           </nav>

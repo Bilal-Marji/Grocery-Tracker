@@ -16,14 +16,17 @@ export function TabBar<K extends string>({ tabs, current, onChange }: { tabs: Ta
       aria-label="Sections"
       className="fixed inset-x-0 bottom-0 z-30 flex justify-center px-6 pb-[max(env(safe-area-inset-bottom),12px)]"
     >
-      <div className="flex w-full max-w-sm gap-1 rounded-full bg-material p-1.5 shadow-card ring-[0.5px] ring-separator backdrop-blur-xl backdrop-saturate-[1.8]">
+      <div role="tablist" className="flex w-full max-w-sm gap-1 rounded-full bg-material p-1.5 shadow-card ring-[0.5px] ring-separator backdrop-blur-xl backdrop-saturate-[1.8]">
         {tabs.map(({ key, label, icon: Icon, badge }) => {
           const selected = key === current
           return (
             <button
               key={key}
               type="button"
-              aria-current={selected ? 'page' : undefined}
+              role="tab"
+              id={`tab-${key}`}
+              aria-controls={`panel-${key}`}
+              aria-selected={selected}
               onPointerDown={() => playSound('select')}
               onClick={() => onChange(key)}
               className={`press flex min-h-[54px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-caption font-semibold ${

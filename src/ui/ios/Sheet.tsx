@@ -2,6 +2,14 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, ty
 import { createPortal } from 'react-dom'
 import { playSound } from '../../lib/sound'
 
+// How many sheets are up. While any is, the app behind them is inert, so VoiceOver and the keyboard
+// stay inside the sheet (sheets render in a portal next to #root, never inside it).
+let openSheets = 0
+function setAppInert(change: 1 | -1) {
+  openSheets = Math.max(0, openSheets + change)
+  document.getElementById('root')?.toggleAttribute('inert', openSheets > 0)
+}
+
 /**
  * iOS sheet: rises from the bottom over a dimmed, receding background. Drag the grabber or header
  * down to dismiss: it tracks the finger 1:1, rubber-bands upward, and a flick or a drag past a
@@ -27,10 +35,15 @@ export function Sheet({
   const [dragY, setDragY] = useState(0)
   const [dragging, setDragging] = useState(false)
   const panelRef = useRef<HTMLDivElement>(null)
+  const openerRef = useRef<HTMLElement | null>(null)
   const drag = useRef<{ startY: number; lastY: number; lastT: number; velocity: number } | null>(null)
 
   useEffect(() => {
     if (open) {
+      // Remember what opened the sheet, so focus can go back there when it closes. Never a text
+      // field: focusing one again on close would bring the iPhone keyboard back up.
+      const active = document.activeElement
+      openerRef.current = active instanceof HTMLElement && !active.matches('input, textarea, select, [contenteditable]') ? active : null
       setMounted(true)
       setDragY(0)
       const id = requestAnimationFrame(() => requestAnimationFrame(() => setShown(true)))
@@ -52,6 +65,25 @@ export function Sheet({
       document.body.style.overflow = prevOverflow
     }
   }, [open, onClose])
+
+  const visible = shown && open
+
+  // Move focus into the sheet once it is up (VoiceOver starts reading it), unless a field inside
+  // already took it, and hand focus back to whatever opened it afterwards.
+  useEffect(() => {
+    if (!visible) return
+    setAppInert(1)
+    const panel = panelRef.current
+    if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true })
+    return () => {
+      setAppInert(-1)
+      const opener = openerRef.current
+      const active = document.activeElement
+      if (opener?.isConnected && (!active || active === document.body || panel?.contains(active))) {
+        opener.focus({ preventScroll: true })
+      }
+    }
+  }, [visible])
 
   if (!mounted) return null
 
@@ -90,7 +122,6 @@ export function Sheet({
     }
   }
 
-  const visible = shown && open
   const translate = visible ? `${dragY}px` : '100%'
   return createPortal(
     <div data-no-pager className={`fixed inset-0 z-50 ${visible ? '' : 'pointer-events-none'}`} role="dialog" aria-modal="true" aria-label={title}>
@@ -103,7 +134,8 @@ export function Sheet({
       />
       <div
         ref={panelRef}
-        className="absolute inset-x-0 bottom-0 mx-auto flex max-h-[92dvh] max-w-xl flex-col rounded-t-[28px] bg-bg shadow-card"
+        tabIndex={-1}
+        className="absolute outline-none inset-x-0 bottom-0 mx-auto flex max-h-[92dvh] max-w-xl flex-col rounded-t-[28px] bg-bg shadow-card"
         style={{
           transform: `translateY(${translate})`,
           transition: dragging ? 'none' : 'transform 420ms var(--ease-ios)',

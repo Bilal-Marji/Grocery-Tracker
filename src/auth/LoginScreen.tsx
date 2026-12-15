@@ -140,7 +140,7 @@ export function LoginScreen({
   const needsCode = mode === 'verify' || mode === 'reset'
 
   return (
-    <div className="relative mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-[calc(env(safe-area-inset-top)+12vh)] pb-[calc(env(safe-area-inset-bottom)+24px)]">
+    <main className="relative mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-[calc(env(safe-area-inset-top)+12vh)] pb-[calc(env(safe-area-inset-bottom)+24px)]">
       {onBack && !needsCode && (
         <button
           type="button"
@@ -259,6 +259,6 @@ export function LoginScreen({
       >
         {legal && <LegalDocument doc={legal} />}
       </Sheet>
-    </div>
+    </main>
   )
 }

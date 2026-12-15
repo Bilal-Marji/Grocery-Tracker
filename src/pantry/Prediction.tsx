@@ -70,10 +70,10 @@ export function CheckRow({
   }
   const none = async () => onLogged(`${item.name} is all gone`, await data.logEvent(item.id, 'empty', null, { source: 'review' }))
 
-  const chip = 'press min-h-9 flex-1 rounded-full bg-fill px-3 text-subhead font-semibold'
+  const chip = 'press hit-44 min-h-9 flex-1 rounded-full bg-fill px-3 text-subhead font-semibold'
   return (
     <div className="group/cell flex flex-col gap-2 border-b border-separator py-3 pr-4 pl-4 last:border-b-0">
-      <button type="button" onPointerDown={() => playSound('tap')} onClick={onOpen} className="flex items-baseline justify-between gap-3 text-left">
+      <button type="button" onPointerDown={() => playSound('tap')} onClick={onOpen} className="hit-44 flex items-baseline justify-between gap-3 text-left">
         <span className="truncate">{item.name}</span>
         <span className="shrink-0 text-subhead text-label-2">
           {forecast?.estimate == null ? 'No idea yet' : `Guess: ${formatOnHand(forecast.estimate, item.baseUnit, item.pkg, true).replace(/^About /, '')}`}

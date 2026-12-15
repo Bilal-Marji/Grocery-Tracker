@@ -134,6 +134,19 @@
   }
 }
 
+/*
+ * Apple's 44 pt minimum touch area for a control that looks smaller (steppers, chips, links):
+ * an invisible box at least 44x44 centred on it, so the look stays and the tap still lands.
+ */
+@utility hit-44 {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2));
+  }
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;

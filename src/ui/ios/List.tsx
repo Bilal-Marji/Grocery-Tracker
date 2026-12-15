@@ -138,7 +138,7 @@ export function StepperCell({
   onChange: (next: number) => void
   format?: (n: number) => string
 }) {
-  const step = 'press flex h-8 w-[47px] items-center justify-center disabled:text-label-3'
+  const step = 'press hit-44 flex h-8 w-[47px] items-center justify-center rounded-lg focus-visible:outline-offset-[-2px] disabled:text-label-3'
   const change = (next: number) => {
     playSound('tick')
     onChange(next)
@@ -148,7 +148,7 @@ export function StepperCell({
       title={label}
       detail={<span aria-live="polite">{format(value)}</span>}
       trailing={
-        <span className="flex overflow-hidden rounded-lg bg-fill">
+        <span className="flex rounded-lg bg-fill">
           <button type="button" aria-label={`Fewer ${label.toLowerCase()}`} className={step} disabled={value <= min} onClick={() => change(value - 1)}>
             <Minus size={18} strokeWidth={2.4} />
           </button>
