@@ -27,6 +27,8 @@ export function Cell({
   onClick,
   tone = 'default',
   nested = false,
+  wrapTitle = false,
+  wrapTrailing = false,
 }: {
   leading?: ReactNode
   title: ReactNode
@@ -38,6 +40,10 @@ export function Cell({
   tone?: 'default' | 'tint' | 'destructive'
   /** Rendered inside a wrapper (e.g. SwipeRow) that is itself the group's row. */
   nested?: boolean
+  /** Let a long title run onto more lines instead of cutting it off (narrow phone, big text). */
+  wrapTitle?: boolean
+  /** When the title would get squeezed below about 7 characters, move `trailing` to its own line. */
+  wrapTrailing?: boolean
 }) {
   const root = nested ? '' : 'group/cell'
   const titleColor = tone === 'tint' ? 'text-tint' : tone === 'destructive' ? 'text-red-text' : 'text-label'
@@ -45,10 +51,10 @@ export function Cell({
     <>
       {leading && <span className="flex shrink-0 items-center py-2 pl-4">{leading}</span>}
       <span
-        className={`flex min-h-11 min-w-0 flex-1 items-center gap-3 border-b border-separator py-2.5 pr-4 group-last/cell:border-b-0 ${leading ? 'ml-3' : 'ml-4'}`}
+        className={`flex min-h-11 min-w-0 flex-1 items-center gap-3 border-b border-separator py-2.5 pr-4 group-last/cell:border-b-0 ${leading ? 'ml-3' : 'ml-4'} ${wrapTrailing ? 'flex-wrap gap-y-2' : ''}`}
       >
-        <span className="flex min-w-0 flex-1 flex-col text-left">
-          <span className={`truncate ${titleColor}`}>{title}</span>
+        <span className={`flex flex-1 flex-col text-left ${wrapTrailing ? 'min-w-[7em]' : 'min-w-0'}`}>
+          <span className={`${wrapTitle ? 'break-words' : 'truncate'} ${titleColor}`}>{title}</span>
           {subtitle && <span className="truncate text-subhead text-label-2">{subtitle}</span>}
         </span>
         {detail !== undefined && <span className="shrink-0 text-label-2 tabular">{detail}</span>}
@@ -149,6 +155,7 @@ export function StepperCell({
   return (
     <Cell
       title={label}
+      wrapTitle
       detail={<span aria-live="polite">{format(value)}</span>}
       trailing={
         <span className="flex rounded-lg bg-fill">

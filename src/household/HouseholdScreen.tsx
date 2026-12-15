@@ -87,6 +87,7 @@ export function HouseholdScreen({
               key={r.id}
               leading={<Avatar name={r.displayName} seed={r.id} size={32} />}
               title={r.displayName}
+              wrapTrailing
               subtitle={`Asked ${new Date(r.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`}
               trailing={
                 <div className="flex gap-3">

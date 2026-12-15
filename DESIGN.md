@@ -165,7 +165,7 @@ A restrained iOS palette: neutral grouped surfaces, one green tint, and a few se
 - **Caption** (600, 0.706rem): tab bar labels.
 
 ### Named Rules
-**The Bounded Dynamic Type Rule.** `1rem` is the phone's Body size clamped to 17 to 21px (`src/lib/textScale.ts`). Type sizes are in rem; spacing is in px. Never size spacing in rem.
+**The Bounded Dynamic Type Rule.** `1rem` is the phone's Body size clamped to 17 to 21px (`src/lib/textScale.ts`). Type sizes are in rem; spacing is in px. Never size spacing in rem. On a 320 px phone at 21px, rows that would cut off their title give way instead: stepper labels wrap to two lines (`wrapTitle`), and join requests move Decline and Approve to their own line once the name would get under about 7 characters (`wrapTrailing`). Both leave normal phones unchanged.
 
 ## Layout
 
