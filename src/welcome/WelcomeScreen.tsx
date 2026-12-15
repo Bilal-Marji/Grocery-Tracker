@@ -108,7 +108,7 @@ export function WelcomeScreen({ invited, onCreate, onSignIn }: { invited: boolea
       </main>
 
       <div
-        className={`fixed inset-x-0 bottom-0 z-30 transition-[translate,opacity] duration-300 ease-ios min-[900px]:hidden motion-reduce:transition-none ${
+        className={`fixed inset-x-0 bottom-0 z-30 transition-[translate,opacity] duration-300 ease-ios min-[900px]:hidden reduce-motion:translate-y-0 ${
           closingInView ? 'pointer-events-none translate-y-full opacity-0' : ''
         }`}
         aria-hidden={closingInView || undefined}

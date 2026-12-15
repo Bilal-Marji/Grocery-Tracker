@@ -8,7 +8,7 @@ export function CheckMark({ checked }: { checked: boolean }) {
   return (
     <span
       aria-hidden
-      className={`flex size-[26px] shrink-0 items-center justify-center rounded-full border-2 transition-[background-color,border-color,transform] duration-300 ease-[var(--ease-spring)] ${
+      className={`flex size-[26px] shrink-0 items-center justify-center rounded-full border-2 transition-[background-color,border-color,scale] duration-300 ease-[var(--ease-spring)] reduce-motion:scale-100 ${
         checked ? 'scale-100 border-tint-button bg-tint-button text-white' : 'scale-95 border-label-3 bg-transparent text-transparent'
       }`}
     >
@@ -142,8 +142,8 @@ export function Toast({ message, id, action, onAction }: { message: ReactNode; i
   return (
     <div
       aria-live="polite"
-      className={`pointer-events-none fixed inset-x-0 z-40 flex justify-center px-6 transition-[opacity,transform] duration-300 ease-[var(--ease-spring)] bottom-[calc(max(env(safe-area-inset-bottom),12px)+80px)] ${
-        visible ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'
+      className={`pointer-events-none fixed inset-x-0 z-40 flex justify-center px-6 transition-[opacity,translate] duration-300 ease-[var(--ease-spring)] bottom-[calc(max(env(safe-area-inset-bottom),12px)+80px)] ${
+        visible ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0 reduce-motion:translate-y-0'
       }`}
     >
       <div className={`${visible ? 'pointer-events-auto' : 'pointer-events-none'} flex min-h-11 w-full max-w-sm items-center gap-3 rounded-full bg-material py-1.5 pr-1.5 pl-5 shadow-card ring-[0.5px] ring-separator backdrop-blur-xl backdrop-saturate-[1.8]`}>

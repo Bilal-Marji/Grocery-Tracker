@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { House, ListChecks, Refrigerator, Users } from 'lucide-react'
 import type { Client } from './lib/supabase'
+import { reducesMotion } from './lib/motion'
 import type { HouseholdData } from './data/useHouseholdData'
 import type { Item } from './data/model'
 import type { Membership } from './household/api'
@@ -116,7 +117,8 @@ export function MainTabs({
   const pages = useRef(new Map<TabKey, HTMLDivElement>())
   const select = (next: TabKey) => {
     if (next === tab) {
-      pages.current.get(next)?.scrollTo({ top: 0, behavior: 'smooth' }) // iOS: tapping the current tab scrolls to top
+      // iOS: tapping the current tab scrolls to top (in one jump with Reduce Motion on).
+      pages.current.get(next)?.scrollTo({ top: 0, behavior: reducesMotion() ? 'auto' : 'smooth' })
       return
     }
     window.history.replaceState(null, '', next === 'today' ? '#' : `#${next}`)

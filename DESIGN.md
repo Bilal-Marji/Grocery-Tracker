@@ -228,6 +228,7 @@ Continuous, friendly rounding: 20px on inset groups and summary cards, 8px on ic
 - **Clicks:** warm synthesized "tock" (triangle wave, falling pitch, 1.8kHz low-pass, under 0.2s and 0.2 gain) on touch-down, so sound and press land on the same frame. `tap` for buttons, rows and cards; `select` for tabs and pickers; `tick` for stepper changes; a two-note `success` chime only when something is created, joined, or sent.
 - **Audio session:** ambient, so clicks follow the silent switch and never interrupt music. Per-phone on/off switch in Household ("Click Sounds").
 - **Press:** scale to 97% on touch-down (90ms ease-out), spring back with overshoot (340ms, `cubic-bezier(0.34, 1.45, 0.64, 1)`). Reduced Motion removes the movement.
+- **Reduce Motion:** on with the phone's setting or the per-phone "Reduce Motion" switch in Household (`src/lib/motion.ts`, the `reduce-motion:` variant). Movement goes, fades stay: sheets fade in place (250ms), a tab you switch to fades in (200ms), presses dim without shrinking, the Undo toast and check marks fade without moving, the welcome phone fades in. Anything that follows a finger (sheet drag, tab swipe, swipe rows) still follows it.
 
 ### Navigation
 - **Large title bar:** large title in the content; once it scrolls under the 44px bar, the bar turns to glass with a hairline and an inline Headline title.
