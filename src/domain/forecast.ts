@@ -60,6 +60,10 @@ export interface Forecast {
   advice: Advice
   /** The best guess says buy it this trip, but thin evidence could flip that: it stays on the list and is asked about. */
   closeCall: boolean
+  /** Base units on hand that count as "plenty": enough until after the next trip, at the best guess. */
+  plentyQty: number
+  /** Someone said "plenty" and nothing exact was logged since: show "Plenty", not the minimum as a number. */
+  plenty: boolean
   /** Packages to buy when advice is buy_soon or trip. */
   packages: number
   /** The pack count was held back so it won't spoil. */
@@ -161,6 +165,14 @@ export function observations(item: ForecastItem, events: InventoryEvent[], nowMs
         break
       case 'discard':
         if (anchor) removed += q
+        break
+      case 'plenty':
+        // A minimum, not a count: nothing to learn from directly. If it's more than the last count
+        // plus purchases allows, something since that count was off, so don't learn from that stretch.
+        if (anchor && anchor.qty + added - removed < q) {
+          anchor = null
+          added = removed = usesSince = 0
+        }
         break
       case 'use':
         if (anchor) usesSince += q
@@ -264,6 +276,19 @@ function walkEstimate(events: InventoryEvent[], rate: number, nowMs: number): { 
         qty = before + amount
         break
       }
+      case 'plenty': {
+        // At least `amount`: a lower estimate is raised to it. It's a minimum, not a count, so the
+        // raised amount still reads as an estimate.
+        const before: number = (qty ?? 0) - due
+        if (before >= amount) {
+          guessed += due
+          qty = before
+        } else {
+          qty = amount
+          guessed = amount
+        }
+        break
+      }
       case 'use':
         if (qty === null) continue
         guessed += Math.max(0, due - amount)
@@ -294,9 +319,10 @@ export function forecastItem(item: ForecastItem, events: InventoryEvent[], ctx: 
 
   // When did anyone last change the amount? Decay only the time since then.
   const lastSignal = activeEvents(mine)
-    .filter((e) => e.type === 'count' || e.type === 'empty' || e.type === 'purchase' || e.type === 'use' || e.type === 'discard')
-    .reduce<number | null>((latest, e) => Math.max(latest ?? 0, Date.parse(e.occurredAt)), null)
-  const daysSinceUpdate = lastSignal === null ? null : Math.max(0, (ctx.nowMs - lastSignal) / DAY)
+    .filter((e) => e.type === 'count' || e.type === 'empty' || e.type === 'purchase' || e.type === 'use' || e.type === 'discard' || e.type === 'plenty')
+    .reduce<InventoryEvent | null>((latest, e) => (!latest || Date.parse(e.occurredAt) >= Date.parse(latest.occurredAt) ? e : latest), null)
+  const lastSignalMs = lastSignal === null ? null : Date.parse(lastSignal.occurredAt)
+  const daysSinceUpdate = lastSignalMs === null ? null : Math.max(0, (ctx.nowMs - lastSignalMs) / DAY)
 
   let estimate: number | null = null
   let isEstimate = false
@@ -326,6 +352,14 @@ export function forecastItem(item: ForecastItem, events: InventoryEvent[], ctx: 
   if (estimate === null) level = 0
   const confidence = levels[Math.max(0, Math.min(2, level))] ?? 'low'
 
+  // The latest amount anyone gave is "plenty" (not a count, purchase or all gone), and it still looks
+  // fine. Shown as "Plenty" only while nothing needs buying (see below): plenty covers the next trip.
+  const lastAmount = activeEvents(mine)
+    .filter((e) => e.type === 'count' || e.type === 'empty' || e.type === 'purchase' || e.type === 'plenty')
+    .sort(chronological)
+    .at(-1)
+  const saidPlentyLast = lastAmount?.type === 'plenty' && status === 'ok'
+
   const d = Math.max(0, daysBetweenIso(ctx.today, ctx.nextTrip))
   const daysLeft = estimate !== null && rate > 0 ? estimate / rate : null
   const runOutDate = daysLeft !== null && Number.isFinite(daysLeft) ? addDays(ctx.today, Math.floor(daysLeft)) : null
@@ -347,6 +381,9 @@ export function forecastItem(item: ForecastItem, events: InventoryEvent[], ctx: 
   const cycleDemand = rate * ctx.cycleDays * (1 + normalQuantile(service) * learned.relSd)
   // A hand-set minimum is kept in reserve; the household low line is a warning sign, not stock to hold.
   const target = cycleDemand + item.minOnHand
+  // What "plenty" means right now: enough to get through the trip and the cycle after it at the
+  // best-guess rate, plus a day so it doesn't tip back onto the list by evening.
+  const plentyQty = Math.max(1, Math.ceil(rate * (d + 1) + target))
   const need = Math.max(0, target - projectedAtTrip)
   let packages = Math.max(1, Math.ceil(need / pack - 0.15))
   let cappedForShelfLife = false
@@ -379,7 +416,10 @@ export function forecastItem(item: ForecastItem, events: InventoryEvent[], ctx: 
   // If the best guess says to buy it, it stays on the list and is asked about too: a close call
   // must never take something that needs buying off the list. It only counts as a close call when
   // a slower rate would say skip it; "this trip or sooner" is a buy either way.
-  const recentlyTold = daysSinceUpdate !== null && daysSinceUpdate < 2
+  // Someone said "plenty" this past week: don't ask again yet (a plenty adds no exact evidence,
+  // so without this an uncertain item would be asked about every two days).
+  const saidPlenty = lastSignal?.type === 'plenty' && daysSinceUpdate !== null && daysSinceUpdate < ctx.cycleDays
+  const recentlyTold = (daysSinceUpdate !== null && daysSinceUpdate < 2) || saidPlenty
   if (confidence === 'low' && !recentlyTold && advice !== 'buy_soon' && status !== 'out' && status !== 'low') {
     if (decide(rate * 0.7) !== decide(rate * 1.4)) {
       if (advice === 'trip') closeCall = decide(rate * 0.7) === 'none'
@@ -389,6 +429,8 @@ export function forecastItem(item: ForecastItem, events: InventoryEvent[], ctx: 
   if (estimate !== null && confidence !== 'high' && daysSinceUpdate !== null && daysSinceUpdate > Math.max(14, 2 * packLife) && advice === 'none') {
     advice = 'check'
   }
+
+  const plenty = saidPlentyLast && advice === 'none'
 
   const reason = explain({ advice, closeCall, status, estimate, isEstimate, daysLeft, runOutDate, d, ctx, cappedForShelfLife, changed: learned.changed })
 
@@ -407,6 +449,8 @@ export function forecastItem(item: ForecastItem, events: InventoryEvent[], ctx: 
     pLastsToTrip,
     advice,
     closeCall,
+    plentyQty,
+    plenty,
     packages,
     cappedForShelfLife,
     reason,

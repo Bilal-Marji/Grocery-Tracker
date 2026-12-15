@@ -1,13 +1,14 @@
 // Current stock is a fold over the append-only event log (see supabase/migrations).
 // Phase 1 is exact bookkeeping only: what people logged. Rate-based estimation comes in Phase 2.
 
-export type EventType = 'purchase' | 'use' | 'discard' | 'count' | 'empty' | 'low' | 'lasted' | 'void'
+export type EventType = 'purchase' | 'use' | 'discard' | 'count' | 'empty' | 'low' | 'lasted' | 'void' | 'plenty'
 
 export interface InventoryEvent {
   id: string
   itemId: string
   type: EventType
-  /** Base units (count, g, ml). Meaning depends on type; null for empty / low / void. */
+  /** Base units (count, g, ml). Meaning depends on type; null for empty / low / void.
+   *  For 'plenty' it's a minimum: at least this much, enough until after the next trip. */
   qtyBase: number | null
   occurredAt: string
   recordedAt: string
@@ -61,11 +62,11 @@ export function activeEvents(events: InventoryEvent[]): InventoryEvent[] {
   return events.filter((e) => e.type !== 'void' && !isVoided(e.id, new Set()))
 }
 
-/** The latest purchase or count of an item that still counts (not undone), or null. */
+/** The latest purchase, count or "plenty" of an item that still counts (not undone), or null. */
 export function lastRestock(itemId: string, events: InventoryEvent[]): InventoryEvent | null {
   let last: InventoryEvent | null = null
   for (const e of activeEvents(events.filter((ev) => ev.itemId === itemId))) {
-    if ((e.type === 'purchase' || e.type === 'count') && (!last || chronological(e, last) > 0)) last = e
+    if ((e.type === 'purchase' || e.type === 'count' || e.type === 'plenty') && (!last || chronological(e, last) > 0)) last = e
   }
   return last
 }
@@ -73,8 +74,8 @@ export function lastRestock(itemId: string, events: InventoryEvent[]): Inventory
 /**
  * When to record "all gone" that someone says happened at `chosenMs`.
  * Stock is replayed in time order, so an "all gone" dated before the latest purchase or count
- * would be undone by it and the item would still look stocked. It must have run out after that
- * purchase or count, somewhere up to now: record the midpoint, the fairest guess for learning.
+ * (or "plenty") would be undone by it and the item would still look stocked. It must have run out
+ * after that purchase or count, somewhere up to now: record the midpoint, the fairest guess for learning.
  */
 export function ranOutAt(itemId: string, events: InventoryEvent[], chosenMs: number, nowMs: number): { ms: number; adjusted: boolean } {
   const last = lastRestock(itemId, events)
@@ -108,6 +109,11 @@ export function foldStock(item: StockItem, events: InventoryEvent[]): StockState
         break
       case 'count':
         qty = amount
+        flaggedLow = false
+        break
+      case 'plenty':
+        // At least this much: raises a lower amount, never lowers a higher one.
+        qty = Math.max(qty ?? 0, amount)
         flaggedLow = false
         break
       case 'empty':

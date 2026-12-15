@@ -56,7 +56,7 @@ describe('derived grocery list', () => {
 })
 
 describe('derived grocery list with predictions', () => {
-  const base = { rate: 1, rateSource: 'learned' as const, observations: 3, usageChanged: null, estimate: 1, isEstimate: true, daysSinceUpdate: 1, daysLeft: 1, runOutDate: null, confidence: 'medium' as const, pLastsToTrip: 0.5, closeCall: false, cappedForShelfLife: false }
+  const base = { rate: 1, rateSource: 'learned' as const, observations: 3, usageChanged: null, estimate: 1, isEstimate: true, daysSinceUpdate: 1, daysLeft: 1, runOutDate: null, confidence: 'medium' as const, pLastsToTrip: 0.5, closeCall: false, plentyQty: 1, plenty: false, cappedForShelfLife: false }
   const forecasts = new Map([
     ['milk', { ...base, status: 'low' as const, advice: 'buy_soon' as const, packages: 2, reason: 'Likely runs out Thursday, before the trip' }],
     ['bread', { ...base, status: 'ok' as const, advice: 'trip' as const, packages: 1, reason: "Won't last past Sunday" }],

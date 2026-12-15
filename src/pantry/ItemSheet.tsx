@@ -24,6 +24,7 @@ const EVENT_LABEL: Record<string, string> = {
   empty: 'Ran out',
   low: 'Running low',
   lasted: 'Lasted',
+  plenty: 'Said there was plenty',
 }
 
 const DAY = 86_400_000
@@ -108,13 +109,14 @@ export function ItemSheet({
     onLogged(message, id)
     onClose()
   }
-  // "All gone" dated before the latest purchase or count would be undone by it, so it lands midway
+  // "All gone" dated before the latest purchase, count or "plenty" would be undone by it, so it lands midway
   // between that and now instead. Those choices say so rather than hiding.
   const lastRestocked = lastRestock(current.id, data.events)
   const whenNote = (daysAgo: number) => {
     const now = Date.now()
     if (!ranOutAt(current.id, data.events, now - daysAgo * DAY, now).adjusted) return undefined
-    return `That's before it was ${lastRestocked?.type === 'count' ? 'counted' : 'bought'}`
+    const what = lastRestocked?.type === 'count' ? 'it was counted' : lastRestocked?.type === 'plenty' ? 'someone said there was plenty' : 'it was bought'
+    return `That's before ${what}`
   }
   const ranOut = (daysAgo: number, label: string) => {
     playSound('select')
@@ -144,7 +146,7 @@ export function ItemSheet({
         <div className="min-w-0 flex-1">
           <p className={`text-headline font-semibold ${statusClass(forecast.status)}`}>{statusText(forecast.status)}</p>
           <p className="truncate text-subhead text-label-2">
-            {[forecast.estimate !== null ? amount + (forecast.isEstimate ? ' (estimate)' : '') : null, current.brand, store].filter(Boolean).join(' · ') || 'No details yet'}
+            {[forecast.plenty ? 'Plenty' : forecast.estimate !== null ? amount + (forecast.isEstimate ? ' (estimate)' : '') : null, current.brand, store].filter(Boolean).join(' · ') || 'No details yet'}
           </p>
         </div>
       </div>

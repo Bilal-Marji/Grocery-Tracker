@@ -6,6 +6,8 @@ import { playSound } from '../lib/sound'
 
 /** Amount for a row: the logged or estimated amount, with "estimate" underneath when it's a guess. */
 export function AmountDetail({ item, forecast }: { item: Item; forecast: Forecast | undefined }) {
+  // "Plenty" is what the household said; the minimum behind it isn't a count, so no number.
+  if (forecast?.plenty) return <span>Plenty</span>
   const text = formatOnHand(forecast?.estimate ?? null, item.baseUnit, item.pkg, forecast?.isEstimate)
   if (!forecast?.isEstimate) return <span>{text}</span>
   return (
@@ -39,7 +41,8 @@ export function ConfidenceMeter({ level }: { level: Confidence }) {
 
 /**
  * One "check these" row: the item, the app's current guess, and three one-tap answers.
- * Answers become real counts, which is exactly what the predictions learn from.
+ * The predictions learn from the answers: "A little" and "None" are real amounts, "Plenty" is a
+ * minimum (at least enough until after the next trip), never an invented count.
  */
 export function CheckRow({
   item,
@@ -55,9 +58,10 @@ export function CheckRow({
   onLogged: (message: string, eventId: string | null | (string | null)[]) => void
 }) {
   const pack = packageQty(item)
+  // "Plenty" is a minimum, not a count: at least enough until after the next trip.
   const plenty = async () => {
-    const qty = Math.max(pack, Math.round(forecast?.estimate ?? 0))
-    onLogged(`${item.name}: plenty, got it`, await data.logEvent(item.id, 'count', qty, { source: 'review' }))
+    const qty = Math.ceil(Math.max(forecast?.plentyQty ?? pack, forecast?.estimate ?? 0))
+    onLogged(`${item.name}: plenty, got it`, await data.logEvent(item.id, 'plenty', qty, { source: 'review' }))
   }
   const little = async () => {
     const qty = item.baseUnit === 'count' ? Math.max(1, Math.round(pack * 0.25)) : Math.round(pack * 0.25)

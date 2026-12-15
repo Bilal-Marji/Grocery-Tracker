@@ -11,6 +11,14 @@ function ev(type: EventType, qtyBase: number | null, day: number, extra: Partial
 }
 
 describe('stock fold', () => {
+  it('treats "plenty" as a minimum: raises a lower amount, keeps a higher one', () => {
+    expect(foldStock(milk, [ev('count', 500, 1), ev('plenty', 4000, 2)]).qty).toBe(4000)
+    expect(foldStock(milk, [ev('count', 6000, 1), ev('plenty', 4000, 2)]).qty).toBe(6000)
+    expect(foldStock(milk, [ev('plenty', 4000, 2)]).status).toBe('ok')
+    const low = foldStock(milk, [ev('count', 500, 1), ev('low', null, 2), ev('plenty', 4000, 3)])
+    expect(low.status).toBe('ok')
+  })
+
   it('is unknown before anyone logs anything', () => {
     expect(foldStock(milk, []).status).toBe('unknown')
   })
@@ -100,6 +108,13 @@ describe('back-dated "all gone"', () => {
     const bought = ev('purchase', 2000, 19)
     const undone = [ev('purchase', 2000, 10), bought, ev('void', null, 19, { voidsEventId: bought.id })]
     expect(ranOutAt('milk', undone, at(17), at(20))).toEqual({ ms: at(17), adjusted: false })
+  })
+
+  it('also respects a "plenty" from the quick check', () => {
+    const events = [ev('count', 1000, 10), ev('plenty', 1000, 19)]
+    const when = ranOutAt('milk', events, at(17), at(20))
+    expect(when.adjusted).toBe(true)
+    expect(foldStock(milk, [...events, empty(when.ms)]).status).toBe('out')
   })
 
   it('still reads as gone when the purchase is dated after now (a phone clock off)', () => {
