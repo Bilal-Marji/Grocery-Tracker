@@ -1,16 +1,20 @@
 # Grocery Tracker
 
-Household app that keeps an estimated grocery inventory, learns how fast each item is used,
-and keeps a living shopping list for the weekly trip. Installed on iPhone from Safari
-(Add to Home Screen); no App Store.
+**Groceries** is a household app that keeps an estimated grocery inventory, learns how fast each
+item is used, and keeps a living shopping list for the weekly trip. Installed on iPhone from Safari
+(Add to Home Screen); no App Store, no ads, no analytics.
+
+Anyone can use it at https://app.grocerytrack.workers.dev, or run their own copy (see
+[Run your own copy](#run-your-own-copy)).
 
 **Stack:** React + Vite + TypeScript + Tailwind (installable PWA) · Supabase (Postgres, Row Level
 Security, email + password auth with emailed 6-digit codes, Realtime) · Cloudflare Workers static-assets hosting. All free tiers.
 
 ## Status
 
-Live at https://app.grocerytrack.workers.dev. What works today:
+What works today:
 
+- **Today:** the next trip, quick checks and the shopping list at a glance.
 - **Pantry:** swipe or tap to log bought, used, running low and all gone, with undo. Logs made
   offline wait on the phone and send themselves later. Items have a brand, usual store, several
   package sizes, importance and shelf life.
@@ -22,6 +26,10 @@ Live at https://app.grocerytrack.workers.dev. What works today:
 - **Prices:** price per L, kg or each from your own trips, the cheapest store, and what you last paid.
 - **Households:** invite link or 8-letter code; the owner or an admin approves each join request.
   Owner, admins and members; edit settings, leave, or delete your account.
+- **Feels like an iPhone app:** follows the phone's text size (within limits that keep every screen
+  in shape), light and dark mode, Reduce Motion (the phone's setting or a per-phone switch), sounds
+  that respect the silent switch, a loading skeleton and launch screens, and it keeps working offline.
+- **Public pages:** a welcome page, a Privacy Policy (`/privacy`) and Terms of Use (`/terms`).
 
 **Accounts:** open sign-up. Anyone can create an account with email + password; a 6-digit code
 emailed to them confirms the address, and **Forgot password** emails a code to reset it. A
@@ -34,8 +42,10 @@ Cloudflare Turnstile check and per-network rate limits keep scripts out (see
 | --- | --- |
 | `npm run dev` | Local dev server at http://localhost:5173 (needs `.env.local`) |
 | `npm test` | Unit tests plus database/RLS tests (real migrations in in-process Postgres via PGlite, no Docker) |
+| `npm run test:watch` | The same tests, rerun on every save |
 | `npm run typecheck` | TypeScript check |
 | `npm run build` | Production build into `dist/` |
+| `npm run preview` | Serve the production build locally |
 | `npm run icons` | Regenerate app icons from `public/favicon.svg` |
 | `npm run launch-images` | Regenerate the iPhone launch images in `public/launch` from the loading skeleton (needs `npm run dev` running and `npm install` in `trailer/`) |
 | `npm run db:push` | Apply `supabase/migrations` to the linked Supabase project |
@@ -52,13 +62,20 @@ src/pantry/       pantry screen, item sheet and form, staples setup, quick check
 src/list/         shopping list and trips
 src/household/    Today, household settings, invites and join requests
 src/auth/         sign-in and sign-up, password rule, Turnstile check
-src/lib/          Supabase client, friendly errors, app updates, sounds, text size
-src/ui/           shared iOS-style components
-src/dev/          dev-only previews with sample data (?preview=app, login, setup, ...)
+src/welcome/      the welcome page people see before they sign in
+src/legal/        Privacy Policy and Terms of Use (text and page)
+src/lib/          Supabase client, friendly errors, app updates, sounds, text size, Reduce Motion, page routes
+src/ui/           shared iOS-style components, including the loading skeleton
+src/worker/       tiny Worker that runs only for `/` so the welcome page can be found by search engines
+src/dev/          dev-only previews with sample data (?preview=app, login, setup, launch, ...)
+public/           icons, launch images (launch/), welcome screenshots, _headers (CSP and security headers)
+scripts/          deploy secret scan (check-dist.mjs) and the launch image generator
 supabase/         config.toml, SQL migrations (schema, RLS, RPCs, limits) and email templates (templates/)
 tests/db/         RLS, limit and RPC tests against the real migrations (PGlite, no Docker)
 trailer/          Remotion project for the app trailer
-.github/workflows CI (typecheck, tests, build) and the Supabase keep-alive ping
+.github/workflows CI (typecheck, tests, build) and the Supabase keep-alive
+PRODUCT.md        who the app is for and the product rules
+DESIGN.md         the design system: colours, type, motion, components
 ```
 
 ## Data model in one paragraph
@@ -115,7 +132,8 @@ the account subdomain is set in the dashboard under **Workers & Pages > Your sub
    everything except the welcome page, Privacy Policy and Terms of Use (the welcome page through a
    tiny Worker, `src/worker/edge.ts`, that runs only for `/`).
 
-(`npx.cmd` / `npm.cmd` because this PC's PowerShell blocks `.ps1` scripts.)
+(`npx.cmd` / `npm.cmd` for Windows PowerShell set to block `.ps1` scripts; elsewhere plain `npx` /
+`npm` work.)
 
 ### Going live with a release
 
@@ -127,6 +145,11 @@ Run these in order whenever a release changes the database or auth settings:
 3. `npm run deploy` to test, build and upload the app.
 
 ### 3. Keep-alive secrets (optional safety net)
+
+Supabase pauses a free project after a week without activity. The keep-alive workflow pings the
+database once a day so quiet weeks (holidays) don't pause it. It also switches itself back on each
+run, because GitHub turns off scheduled workflows in a public repo after 60 days without a commit.
+It skips the ping until these two secrets are set (the publishable key only, never the secret key):
 
 ```
 gh secret set SUPABASE_URL
@@ -144,6 +167,17 @@ The first person creates the household. To add someone, any member opens the **H
 **Invite Someone** > **Share** and sends the invite link or the 8-letter code (valid for 7 days).
 The other person opens the link, or enters the code, after creating their account; that sends a
 join request, and the owner or an admin approves it.
+
+## Run your own copy
+
+Follow [One-time setup](#one-time-setup) with your own Supabase project and Cloudflare account,
+then change the places that point at this one:
+
+- `wrangler.toml`: the worker `name` (it becomes part of your address).
+- `supabase/config.toml`: `site_url` and `additional_redirect_urls` to your address.
+- `src/auth/turnstile.ts`: your Turnstile site key.
+- `src/legal/documents.tsx`: the contact email, and the Privacy Policy and Terms of Use, which are
+  written for this copy and for Ontario, Canada. They have to describe whoever runs yours.
 
 ## Licence
 
