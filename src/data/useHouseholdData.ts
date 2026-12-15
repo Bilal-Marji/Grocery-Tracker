@@ -370,6 +370,8 @@ export function useHouseholdData(client: Client, membership: Membership, userId:
           p_item_id: item.id,
           p_patch: row,
           p_sizes: list?.map((x) => ({ id: x.id, label: x.label.trim() || 'Pack', base_qty: x.qty, is_default: x.isDefault })) ?? null,
+          // Only sizes this edit started from may be removed: one someone else added meanwhile stays.
+          p_seen_sizes: list ? item.pkgs.map((p) => p.id) : null,
         })
         if (error) throw error
         await load()
