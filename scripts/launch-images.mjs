@@ -8,12 +8,11 @@
 // Uses headless Edge through the trailer's Playwright (run `npm install` in trailer/ once).
 // Run it again after changing LaunchScreen, the colours, or when Apple ships a new screen size.
 import { createRequire } from 'node:module'
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const ROOT = join(import.meta.dirname, '..')
 const OUT = join(ROOT, 'public', 'launch')
-const TMP = join(ROOT, 'public', '.launch-tmp')
 const BASE = process.env.LAUNCH_BASE ?? 'http://localhost:5173'
 
 // Portrait screen sizes in points, all @3x, with the top safe area (status bar or Dynamic Island).
@@ -48,10 +47,9 @@ try {
   console.warn('sharp not found: writing uncompressed screenshots.')
 }
 
-// Render into a temporary folder and swap it in only when every image worked, so a failed run
-// (no dev server, no Edge) never leaves index.html pointing at missing files.
-rmSync(TMP, { recursive: true, force: true })
-mkdirSync(TMP, { recursive: true })
+// Images stay in memory until every one has worked, so a failed run (no dev server, no Edge)
+// leaves public/launch and index.html exactly as they were.
+const images = new Map()
 const browser = await chromium.launch({ channel: 'msedge', headless: true })
 const links = []
 let bytes = 0
@@ -68,7 +66,7 @@ try {
       await page.waitForTimeout(300)
       const name = `launch-${s.w * SCALE}x${s.h * SCALE}-${scheme}.png`
       const png = await shrink(await page.screenshot())
-      writeFileSync(join(TMP, name), png)
+      images.set(name, png)
       bytes += png.length
       const media = [
         `(prefers-color-scheme: ${scheme})`,
@@ -83,13 +81,14 @@ try {
   }
 } catch (err) {
   await browser.close()
-  rmSync(TMP, { recursive: true, force: true })
   console.error(err instanceof Error ? err.message : err)
   process.exit(1)
 }
 await browser.close()
-rmSync(OUT, { recursive: true, force: true })
-renameSync(TMP, OUT)
+mkdirSync(OUT, { recursive: true })
+// Drop images for sizes no longer on the list, then write the new set in place.
+for (const old of readdirSync(OUT)) if (!images.has(old)) rmSync(join(OUT, old))
+for (const [name, png] of images) writeFileSync(join(OUT, name), png)
 
 const index = join(ROOT, 'index.html')
 const html = readFileSync(index, 'utf8')

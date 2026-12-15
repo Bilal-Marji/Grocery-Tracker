@@ -166,6 +166,8 @@
 @utility shimmer {
   position: relative;
   overflow: hidden;
+  /* Keeps the moving highlight clipped to the rounded shape in WebKit. */
+  isolation: isolate;
   &::after {
     content: '';
     position: absolute;
