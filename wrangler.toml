@@ -11,3 +11,6 @@ preview_urls = false
 directory = "./dist"
 # Unknown paths serve index.html so app links keep working.
 not_found_handling = "single-page-application"
+# No automatic index.html mapping: the root then goes through the same fallback as /privacy, so
+# its _headers rule applies (with the default mapping, Cloudflare kept noindex on / in production).
+html_handling = "none"

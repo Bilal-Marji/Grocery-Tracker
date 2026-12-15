@@ -22,10 +22,6 @@
 /
   ! X-Robots-Tag
 
-# Cloudflare may match the root page as /index.html, so detach it there too.
-/index.html
-  ! X-Robots-Tag
-
 /privacy
   ! X-Robots-Tag
 
