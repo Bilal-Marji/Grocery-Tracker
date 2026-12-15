@@ -1,5 +1,7 @@
 # Keeps the free Supabase project from pausing during quiet weeks (e.g. holidays).
 # Needs repository secrets SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY.
+# GitHub switches off scheduled workflows in a public repo after 60 days without a commit, which
+# would let the project pause. Re-enabling this workflow on every run resets that 60-day clock.
 name: Supabase keep-alive
 
 on:
@@ -28,3 +30,14 @@ jobs:
             -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
             -H "Content-Type: application/json" \
             -d '{}'
+
+  stay-enabled:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - name: Re-enable this workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/${{ github.repository }}/actions/workflows/keepalive.yml/enable"

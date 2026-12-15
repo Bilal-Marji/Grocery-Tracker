@@ -279,7 +279,7 @@ await clip('household', 'app#household', async ({ page, tap, wait, scroll, type 
   await wait(900)
   await tap(role(page, 'button', 'Invite Someone'), 'Invite')
   await wait(900)
-  await type(page.getByRole('textbox', { name: 'Email' }).locator('visible=true').first(), 'nora@example.com', 'Email')
+  await type(page.getByRole('textbox', { name: 'Email' }).locator('visible=true').first(), 'jordan@example.com', 'Email')
   await wait(800)
   await scroll(400, 'Scroll down')
   await wait(1500)

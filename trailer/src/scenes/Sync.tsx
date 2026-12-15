@@ -25,7 +25,7 @@ const Person = ({ name, color, letter, at }: { readonly name: string; readonly c
 /** Two phones side by side: one person logs something, the other phone updates live. */
 const SyncInner = () => {
   const frame = useCurrentFrame()
-  // Alex's "Low" lands at frame 72; Bilal's copy of the recording runs 0.31 s behind.
+  // Alex's "Low" lands at frame 72; Sam's copy of the recording runs 0.31 s behind.
   const travel = interpolate(frame, [72, 86], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.inOut(Easing.cubic) })
   const glow = interpolate(frame, [84, 92, 130], [0, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
   const leftX = 540 - 18 - PW
@@ -43,7 +43,7 @@ const SyncInner = () => {
         kicker="Shared home"
         icon="users"
         accent={C.pink}
-        items={[{ at: 6, title: 'Everyone sees it,|*instantly*', sub: 'Alex logs it. Bilal sees it. No texting.' }]}
+        items={[{ at: 6, title: 'Everyone sees it,|*instantly*', sub: 'Alex logs it. Sam sees it. No texting.' }]}
       />
       <div style={{ position: 'absolute', left: leftX, top: TOP, transform: 'rotate(-3deg)' }}>
         <Phone k={K} clip="swipe" trim={0.31} rate={1} />
@@ -61,7 +61,7 @@ const SyncInner = () => {
         <Person name="Alex" letter="A" color="#30b0c7" at={20} />
       </div>
       <div style={{ position: 'absolute', top: TOP + 868 * K + 40, left: rightX, width: PW, display: 'flex', justifyContent: 'center' }}>
-        <Person name="Bilal" letter="B" color="#ff2d55" at={28} />
+        <Person name="Sam" letter="S" color="#ff2d55" at={28} />
       </div>
       <Sfx name="swish" at={(1.12 - 0.31) * 30} volume={0.4} />
       <Sfx name="tap" at={(2.71 - 0.31) * 30} volume={0.55} />

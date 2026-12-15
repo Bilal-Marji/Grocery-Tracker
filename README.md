@@ -144,3 +144,10 @@ The first person creates the household. To add someone, any member opens the **H
 **Invite Someone** > **Share** and sends the invite link or the 8-letter code (valid for 7 days).
 The other person opens the link, or enters the code, after creating their account; that sends a
 join request, and the owner or an admin approves it.
+
+## Licence
+
+Groceries is free software under the [GNU Affero General Public License v3.0 or later](LICENSE).
+You can use, change and share it. If you share it, changed or not, include the source code under
+the same licence. That also applies to running a changed copy as a website or service for other
+people: offer them your changed source code.
