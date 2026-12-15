@@ -215,3 +215,38 @@
     --ios-material: var(--ios-surface);
   }
 }
+
+/* Welcome page: the hero phone settles into place once, from already visible. */
+@keyframes welcome-settle {
+  from {
+    transform: translateY(28px) scale(0.97);
+    opacity: 0.35;
+  }
+}
+
+.welcome-hero-device {
+  animation: welcome-settle 900ms var(--ease-ios) both;
+}
+
+/* Privacy and Terms: readable lists, selectable text. */
+.legal {
+  -webkit-user-select: text;
+  user-select: text;
+
+  & ul {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5em;
+    padding-left: 1.25em;
+    list-style: disc;
+  }
+
+  & li::marker {
+    color: var(--ios-label-3);
+  }
+
+  & strong {
+    color: var(--ios-label);
+    font-weight: 600;
+  }
+}

@@ -9,12 +9,15 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 export function LargeTitleScreen({
   title,
   subtitle,
+  leading,
   trailing,
   children,
   bottomInset = false,
 }: {
   title: string
   subtitle?: ReactNode
+  /** A back button on the left of the bar. */
+  leading?: ReactNode
   trailing?: ReactNode
   children: ReactNode
   /** Leave room for the floating tab bar. */
@@ -62,6 +65,7 @@ export function LargeTitleScreen({
           >
             {title}
           </span>
+          {leading && <div className="relative mr-auto">{leading}</div>}
           {trailing}
         </div>
       </header>

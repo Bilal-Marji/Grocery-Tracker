@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from 'react'
+import { ChevronLeft } from 'lucide-react'
 import type { Client } from '../lib/supabase'
 import { friendlyError } from '../lib/errors'
 import { Button } from '../ui/ios/Button'
 import { InlineError } from '../ui/ios/Feedback'
 import { InsetGroup, TextFieldCell } from '../ui/ios/List'
+import { Sheet } from '../ui/ios/Sheet'
+import { LegalDocument, PRIVACY, TERMS, type LegalDoc } from '../legal/documents'
 import { MIN_PASSWORD, passwordProblem } from './password'
 import { useTurnstile } from './turnstile'
 
@@ -14,8 +17,24 @@ type Mode = 'signin' | 'signup' | 'verify' | 'forgot' | 'reset'
 // The autocomplete hints let iCloud Keychain fill and save passwords with Face ID. Signing in, signing
 // up and sending a code carry a Turnstile token (the "not a robot" check), which Supabase verifies;
 // checking a code doesn't need one.
-export function LoginScreen({ client }: { client: Client }) {
-  const [mode, setMode] = useState<Mode>('signin')
+export function LoginScreen({
+  client,
+  initialMode = 'signin',
+  onBack,
+}: {
+  client: Client
+  initialMode?: 'signin' | 'signup'
+  /** Back to the welcome page. */
+  onBack?: () => void
+}) {
+  const [mode, setMode] = useState<Mode>(initialMode)
+  // The Terms or Privacy Policy, read in a sheet so a half-filled form is kept.
+  const [legal, setLegal] = useState<LegalDoc | null>(null)
+  const [legalOpen, setLegalOpen] = useState(false)
+  const showLegal = (doc: LegalDoc) => {
+    setLegal(doc)
+    setLegalOpen(true)
+  }
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
@@ -122,6 +141,16 @@ export function LoginScreen({ client }: { client: Client }) {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-[calc(env(safe-area-inset-top)+12vh)] pb-[calc(env(safe-area-inset-bottom)+24px)]">
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          className="press fixed top-[env(safe-area-inset-top)] left-2 z-10 flex min-h-11 items-center gap-0.5 pr-2 text-body text-tint"
+        >
+          <ChevronLeft aria-hidden size={26} strokeWidth={2.2} />
+          Welcome
+        </button>
+      )}
       <div className="flex flex-col items-center text-center">
         <img src="/pwa-192x192.png" alt="" className="size-[88px] rounded-[22%] shadow-card" />
         <h1 className="mt-6 text-title1 font-bold">{title}</h1>
@@ -182,6 +211,19 @@ export function LoginScreen({ client }: { client: Client }) {
           <Button type="submit" busy={busy} busyLabel={action[1]}>
             {action[0]}
           </Button>
+          {mode === 'signup' && (
+            <p className="px-6 text-center text-footnote text-label-2">
+              By creating an account, you agree to the{' '}
+              <button type="button" onClick={() => showLegal(TERMS)} className="text-tint underline underline-offset-2">
+                Terms of Use
+              </button>{' '}
+              and the{' '}
+              <button type="button" onClick={() => showLegal(PRIVACY)} className="text-tint underline underline-offset-2">
+                Privacy Policy
+              </button>
+              .
+            </p>
+          )}
           {mode === 'signin' && (
             <>
               <Button variant="plain" disabled={busy} onClick={() => go('signup')}>
@@ -204,6 +246,19 @@ export function LoginScreen({ client }: { client: Client }) {
           )}
         </div>
       </form>
+
+      <Sheet
+        open={legalOpen}
+        onClose={() => setLegalOpen(false)}
+        title={legal?.title}
+        trailing={
+          <Button variant="plain" className="font-semibold" onClick={() => setLegalOpen(false)}>
+            Done
+          </Button>
+        }
+      >
+        {legal && <LegalDocument doc={legal} />}
+      </Sheet>
     </div>
   )
 }

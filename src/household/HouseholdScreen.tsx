@@ -193,6 +193,11 @@ export function HouseholdScreen({
         onSignOut={onSignOut}
       />
 
+      <InsetGroup header="About Groceries">
+        <Cell title="Privacy Policy" chevron onClick={() => window.location.assign('/privacy')} />
+        <Cell title="Terms of Use" chevron onClick={() => window.location.assign('/terms')} />
+      </InsetGroup>
+
       <InsetGroup>
         <button
           type="button"

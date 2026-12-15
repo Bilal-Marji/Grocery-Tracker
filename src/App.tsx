@@ -6,13 +6,21 @@ import { LoginScreen } from './auth/LoginScreen'
 import { useHouseholdData } from './data/useHouseholdData'
 import { fetchMembership, type Membership } from './household/api'
 import { HouseholdSetup } from './household/HouseholdSetup'
-import { rememberInviteFromPath } from './household/inviteLink'
+import { pendingInviteCode, rememberInviteFromPath } from './household/inviteLink'
+import { LegalPage } from './legal/LegalPage'
+import { PRIVACY, TERMS } from './legal/documents'
+import { pageFor } from './lib/pages'
+import { WelcomeScreen } from './welcome/WelcomeScreen'
 import { useMembers } from './household/useMembers'
 import { MainTabs } from './MainTabs'
 import { Button } from './ui/ios/Button'
 import { CenteredScreen, LaunchScreen } from './ui/ios/Screen'
 
 export default function App() {
+  // Privacy and Terms open by address, signed in or not, and need no account or connection.
+  const page = pageFor(window.location.pathname)
+  if (page === 'privacy') return <LegalPage doc={PRIVACY} />
+  if (page === 'terms') return <LegalPage doc={TERMS} />
   if (!supabase) {
     return (
       <CenteredScreen>
@@ -25,12 +33,24 @@ export default function App() {
 
 function AuthGate({ client }: { client: Client }) {
   const session = useSession(client)
+  useEffect(() => {
+    if (session) document.title = 'Groceries'
+  }, [session])
   if (session === undefined) return <LaunchScreen />
   if (session === null) {
     rememberInviteFromPath()
-    return <LoginScreen client={client} />
+    return <SignedOut client={client} />
   }
   return <HouseholdGate key={session.user.id} client={client} userId={session.user.id} />
+}
+
+/** Signed out: the welcome page first, then sign in or create an account (and back again). */
+function SignedOut({ client }: { client: Client }) {
+  const [screen, setScreen] = useState<'welcome' | 'signin' | 'signup'>('welcome')
+  if (screen === 'welcome') {
+    return <WelcomeScreen invited={pendingInviteCode() !== null} onCreate={() => setScreen('signup')} onSignIn={() => setScreen('signin')} />
+  }
+  return <LoginScreen key={screen} client={client} initialMode={screen} onBack={() => setScreen('welcome')} />
 }
 
 type MembershipState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; membership: Membership | null }

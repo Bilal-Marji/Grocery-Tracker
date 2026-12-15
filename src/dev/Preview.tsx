@@ -13,6 +13,9 @@ import { checkThese, forecastAll } from '../domain/forecast'
 import { localDateIn, nextShoppingDate } from '../domain/schedule'
 import { STAPLES } from '../domain/staples'
 import { LoginScreen } from '../auth/LoginScreen'
+import { LegalPage } from '../legal/LegalPage'
+import { PRIVACY, TERMS } from '../legal/documents'
+import { WelcomeScreen } from '../welcome/WelcomeScreen'
 import { HouseholdSetup } from '../household/HouseholdSetup'
 import { MainTabs } from '../MainTabs'
 
@@ -226,6 +229,10 @@ function PreviewTabs({ empty }: { empty: boolean }) {
 
 export function PreviewApp({ screen }: { screen: string }) {
   if (screen === 'login') return <LoginScreen client={fakeClient(false)} />
+  if (screen === 'signup') return <LoginScreen client={fakeClient(false)} initialMode="signup" onBack={() => undefined} />
+  if (screen === 'welcome' || screen === 'invited') return <WelcomeScreen invited={screen === 'invited'} onCreate={() => undefined} onSignIn={() => undefined} />
+  if (screen === 'privacy') return <LegalPage doc={PRIVACY} />
+  if (screen === 'terms') return <LegalPage doc={TERMS} />
   if (screen === 'setup' || screen === 'join') {
     return <HouseholdSetup client={fakeClient(screen === 'join')} inviteCode={screen === 'join' ? 'K7QH2MXP' : undefined} onDone={() => undefined} onSignOut={() => undefined} />
   }
