@@ -6,11 +6,12 @@ compatibility_date = "2026-10-18"
 workers_dev = true
 # No per-version preview URLs: one address only.
 preview_urls = false
+# A tiny Worker for the root page only (see src/worker/edge.ts); everything else is static assets.
+main = "src/worker/edge.ts"
 
 [assets]
 directory = "./dist"
+binding = "ASSETS"
+run_worker_first = ["/"]
 # Unknown paths serve index.html so app links keep working.
 not_found_handling = "single-page-application"
-# No automatic index.html mapping: the root then goes through the same fallback as /privacy, so
-# its _headers rule applies (with the default mapping, Cloudflare kept noindex on / in production).
-html_handling = "none"

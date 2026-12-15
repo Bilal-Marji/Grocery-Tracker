@@ -111,7 +111,8 @@ the account subdomain is set in the dashboard under **Workers & Pages > Your sub
 2. `npm.cmd run deploy` for every release: runs tests, builds with `.env.local`, refuses to
    continue if the build contains a secret key (`scripts/check-dist.mjs`), then uploads `dist/`
    with `wrangler deploy`. `public/_headers` adds a strict CSP and keeps search engines out of
-   everything except the welcome page, Privacy Policy and Terms of Use.
+   everything except the welcome page, Privacy Policy and Terms of Use (the welcome page through a
+   tiny Worker, `src/worker/edge.ts`, that runs only for `/`).
 
 (`npx.cmd` / `npm.cmd` because this PC's PowerShell blocks `.ps1` scripts.)
 
