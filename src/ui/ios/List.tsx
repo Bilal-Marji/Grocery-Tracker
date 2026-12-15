@@ -42,7 +42,7 @@ export function Cell({
   nested?: boolean
   /** Let a long title run onto more lines instead of cutting it off (narrow phone, big text). */
   wrapTitle?: boolean
-  /** When the title would get squeezed below about 7 characters, move `trailing` to its own line. */
+  /** When the title would get squeezed narrower than 7em (about a dozen characters), move `trailing` to its own line. */
   wrapTrailing?: boolean
 }) {
   const root = nested ? '' : 'group/cell'
