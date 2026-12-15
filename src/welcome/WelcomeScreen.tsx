@@ -29,25 +29,25 @@ export function WelcomeScreen({ invited, onCreate, onSignIn }: { invited: boolea
 
   return (
     <div className="min-h-dvh">
-      <main className="mx-auto flex max-w-5xl flex-col gap-24 px-4 pt-[calc(env(safe-area-inset-top)+32px)] pb-[calc(env(safe-area-inset-bottom)+176px)] md:gap-32 md:px-8 md:pt-20 md:pb-16">
-        <section className="flex flex-col gap-12 md:flex-row md:items-center md:justify-between md:gap-16">
-          <div className="max-w-md md:max-w-lg">
+      <main className="mx-auto flex max-w-5xl flex-col gap-24 px-4 pt-[calc(env(safe-area-inset-top)+32px)] pb-[calc(env(safe-area-inset-bottom)+40px)] md:gap-32 md:px-8 md:pt-20 md:pb-16">
+        <section className="flex flex-col gap-12 min-[900px]:grid min-[900px]:grid-cols-[minmax(0,1fr)_300px] min-[900px]:items-center min-[900px]:gap-16">
+          <div className="max-w-md min-[900px]:max-w-lg">
             <div className="flex items-center gap-3">
               <img src="/pwa-192x192.png" alt="" width={56} height={56} className="size-14 rounded-[22%] shadow-card" />
               <span className="text-title3 font-bold">Groceries</span>
             </div>
-            <h1 className="mt-7 text-largetitle font-bold text-balance md:text-[2.75rem] md:leading-[1.08] md:tracking-[-0.025em]">The grocery list that fills itself.</h1>
+            <h1 className="mt-7 text-largetitle font-bold text-balance min-[900px]:text-[2.75rem] min-[900px]:leading-[1.08] min-[900px]:tracking-[-0.025em]">The grocery list that fills itself.</h1>
             <p className="mt-3 text-body text-label-2">
               Tap when something runs low or runs out. Groceries keeps one list for the whole household, and learns what you’ll
               need before it’s gone.
             </p>
             {invited && (
               <p className="mt-5 flex items-start gap-2 text-subhead text-label">
-                <UserPlus aria-hidden size={18} strokeWidth={2.2} className="mt-px shrink-0 text-tint" />
+                <UserPlus aria-hidden size={18} strokeWidth={2.2} className="mt-px shrink-0 text-blue" />
                 You’ve been invited to a household. Create an account, or sign in, to join it.
               </p>
             )}
-            <div className="mt-8 hidden max-w-xs flex-col gap-1 md:flex">
+            <div className="mt-8 hidden max-w-xs flex-col gap-1 min-[900px]:flex">
               <Button onClick={onCreate}>Create Account</Button>
               <Button variant="plain" onClick={onSignIn}>
                 I Already Have an Account
@@ -55,7 +55,7 @@ export function WelcomeScreen({ invited, onCreate, onSignIn }: { invited: boolea
             </div>
             <p className="mt-5 text-footnote text-label-2">Free, with no ads and no analytics.</p>
           </div>
-          <Device shot="list" priority label="The Grocery List: seven things to get, grouped by why" className="welcome-hero-device w-[264px] shrink-0 self-center md:w-[300px]" />
+          <Device shot="list" priority label="The Grocery List: seven things to get, grouped by why" className="welcome-hero-device w-[264px] shrink-0 self-center min-[900px]:w-[300px]" />
         </section>
 
         <Feature shot="pantry" label="The Pantry: each item with what’s left, most of it estimated" title="Swipe once. Done.">
@@ -108,7 +108,7 @@ export function WelcomeScreen({ invited, onCreate, onSignIn }: { invited: boolea
       </main>
 
       <div
-        className={`fixed inset-x-0 bottom-0 z-30 transition-[translate,opacity] duration-300 ease-ios md:hidden motion-reduce:transition-none ${
+        className={`fixed inset-x-0 bottom-0 z-30 transition-[translate,opacity] duration-300 ease-ios min-[900px]:hidden motion-reduce:transition-none ${
           closingInView ? 'pointer-events-none translate-y-full opacity-0' : ''
         }`}
         aria-hidden={closingInView || undefined}
@@ -130,12 +130,16 @@ export function WelcomeScreen({ invited, onCreate, onSignIn }: { invited: boolea
 
 function Feature({ shot, label, title, flip = false, children }: { shot: Shot; label: string; title: string; flip?: boolean; children: ReactNode }) {
   return (
-    <section className={`flex flex-col gap-10 md:items-center md:gap-16 ${flip ? 'md:flex-row-reverse' : 'md:flex-row'}`}>
-      <div className="max-w-md md:flex-1">
-        <h2 className="text-title1 font-bold text-balance md:text-largetitle">{title}</h2>
+    <section
+      className={`flex flex-col gap-10 min-[900px]:grid min-[900px]:items-center min-[900px]:gap-16 ${
+        flip ? 'min-[900px]:grid-cols-[300px_minmax(0,1fr)]' : 'min-[900px]:grid-cols-[minmax(0,1fr)_300px]'
+      }`}
+    >
+      <div className={`max-w-md ${flip ? 'min-[900px]:order-2' : ''}`}>
+        <h2 className="text-title1 font-bold text-balance min-[900px]:text-largetitle">{title}</h2>
         <p className="mt-3 text-body text-label-2">{children}</p>
       </div>
-      <Device shot={shot} label={label} className="w-[264px] shrink-0 self-center md:w-[300px]" />
+      <Device shot={shot} label={label} className="w-[264px] shrink-0 self-center min-[900px]:w-[300px]" />
     </section>
   )
 }

@@ -44,12 +44,12 @@ export const PRIVACY: LegalDoc = {
             provider), and the name you choose to show your household.
           </li>
           <li>
-            <strong>Your household's lists:</strong> items and their package sizes, stores, what was bought, used, running
-            low or all gone, prices you enter, shopping trips, and household settings (its name, how many people eat, and
-            your usual shopping day).
+            <strong>Your household's lists:</strong> items with their brands and package sizes, stores, what was bought, used,
+            running low or all gone, prices you enter, shopping trips, who logged each entry and when, and household settings
+            (its name, how many people eat, your usual shopping day, and the time zone your phone reports when you set it up).
           </li>
           <li>
-            <strong>Joining a household:</strong> invite codes and join requests.
+            <strong>Joining a household:</strong> invite codes, and join requests with the name you give.
           </li>
           <li>
             <strong>Technical basics:</strong> like any website, our providers receive your IP address and browser details
@@ -76,7 +76,11 @@ export const PRIVACY: LegalDoc = {
       heading: 'Who can see it',
       body: (
         <ul>
-          <li>The people in your household see its lists and each other’s names. Nobody outside your household can.</li>
+          <li>
+            The people in your household see its lists and each other’s names. Someone with an invite code sees your
+            household’s name and who invited them, and if you ask to join a household, its owner and admins see the name you
+            gave. Nobody else can see your lists.
+          </li>
           <li>
             Companies that run parts of the app for us see what they need to do that job: Supabase (the database and
             sign-in, with servers in the United States), Cloudflare (the website and the robot check), and Google (Gmail,
@@ -101,7 +105,7 @@ export const PRIVACY: LegalDoc = {
       body: (
         <p>
           The app keeps a few things on your device: your sign-in, any logs waiting to sync while you’re offline, the items
-          you’ve ticked during a trip, and settings like click sounds. It also keeps a copy of the app itself so it opens
+          you’ve ticked during a trip, an invite code you opened (until you join), and settings like click sounds. It also keeps a copy of the app itself so it opens
           fast and works offline. There are no advertising or tracking cookies. The robot check (Cloudflare Turnstile)
           looks at technical signals from your browser to tell people from bots.
         </p>
@@ -113,7 +117,8 @@ export const PRIVACY: LegalDoc = {
         <p>
           For as long as your account exists. When you delete your account (Household, then Delete Account), your login is
           deleted. If you’re the last person in your household, the household and all its lists are deleted too; otherwise
-          the lists stay with the people still in it. Our providers may keep short-term logs for a limited time.
+          the lists stay with the people still in it, including what you added. Our providers may keep short-term logs for a
+          limited time, and copies of the code emails we sent you, and of any email you send us, stay in our email account.
         </p>
       ),
     },
@@ -140,7 +145,8 @@ export const PRIVACY: LegalDoc = {
         <p>
           Accounts are protected by passwords, emailed confirmation codes and a robot check. Everything travels over an
           encrypted connection, and the database only lets members of a household reach that household’s data. No system is
-          perfectly secure, but we work to keep yours safe and will tell you if something goes wrong that affects you.
+          perfectly secure, but we work to keep yours safe and will tell you, as the law requires, if a breach puts you at
+          risk.
         </p>
       ),
     },
@@ -195,8 +201,8 @@ export const TERMS: LegalDoc = {
       heading: 'Your household and what you put in',
       body: (
         <ul>
-          <li>What you add stays yours. You let us store, process and show it only as needed to run Groceries for you and your household.</li>
-          <li>Everyone in a household can see and change its lists. The owner and admins approve who joins and can remove regular members; the owner can remove anyone.</li>
+          <li>What you add stays yours. You let us store, process and show it only as needed to run Groceries for you and your household. It’s part of the household’s lists, so it stays with the household if you leave or delete your account.</li>
+          <li>Everyone in a household can see and change its lists. The owner and admins approve who joins, edit the household’s settings and can remove regular members; the owner can remove anyone.</li>
           <li>Store names in the app are there to help you organize. Groceries isn’t connected to or endorsed by any store.</li>
         </ul>
       ),

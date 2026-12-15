@@ -6,7 +6,7 @@ import { LoginScreen } from './auth/LoginScreen'
 import { useHouseholdData } from './data/useHouseholdData'
 import { fetchMembership, type Membership } from './household/api'
 import { HouseholdSetup } from './household/HouseholdSetup'
-import { pendingInviteCode, rememberInviteFromPath } from './household/inviteLink'
+import { codeFromPath, rememberInviteFromPath } from './household/inviteLink'
 import { LegalPage } from './legal/LegalPage'
 import { PRIVACY, TERMS } from './legal/documents'
 import { pageFor } from './lib/pages'
@@ -48,7 +48,7 @@ function AuthGate({ client }: { client: Client }) {
 function SignedOut({ client }: { client: Client }) {
   const [screen, setScreen] = useState<'welcome' | 'signin' | 'signup'>('welcome')
   if (screen === 'welcome') {
-    return <WelcomeScreen invited={pendingInviteCode() !== null} onCreate={() => setScreen('signup')} onSignIn={() => setScreen('signin')} />
+    return <WelcomeScreen invited={codeFromPath() !== null} onCreate={() => setScreen('signup')} onSignIn={() => setScreen('signin')} />
   }
   return <LoginScreen key={screen} client={client} initialMode={screen} onBack={() => setScreen('welcome')} />
 }

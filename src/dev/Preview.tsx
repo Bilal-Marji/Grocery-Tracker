@@ -51,14 +51,15 @@ function fakeClient(invited: boolean): Client {
   } as unknown as Client
 }
 
-const STORES: Store[] = ['Costco', 'Walmart', 'Metro', "Longo's", 'Real Canadian Superstore'].map((name, i) => ({ id: `s${i}`, name, sort: i * 10 }))
+// Made-up stores and brands, so screenshots never show a real company's name.
+const STORES: Store[] = ['Warehouse Club', 'Big Box', 'Corner Market', 'Main Street Grocer', 'Farm Stand'].map((name, i) => ({ id: `s${i}`, name, sort: i * 10 }))
 
 function sampleItems(empty: boolean): Item[] {
   if (empty) return []
   return STAPLES.map((s, i) => ({
     id: s.key,
     name: s.name,
-    brand: s.key === 'milk' ? 'Natrel' : s.key === 'eggs' ? 'Burnbrae Farms' : s.key === 'bread' ? "Dempster's" : null,
+    brand: s.key === 'milk' ? 'Hillside Dairy' : s.key === 'eggs' ? 'Sunny Acres' : s.key === 'bread' ? 'Oven Fresh' : null,
     storeId: s.key === 'milk' || s.key === 'eggs' ? 's0' : i % 2 ? 's2' : null,
     location: s.location,
     baseUnit: s.baseUnit,

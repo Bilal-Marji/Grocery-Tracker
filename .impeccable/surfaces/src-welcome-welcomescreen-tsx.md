@@ -29,7 +29,11 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## Notes
 
-- Desktop (900px and up) only: the hero heading steps up to 2.75rem and feature headings to Large Title, a deliberate Persuade-only display step above the iOS ladder; phones stay on the ladder.
+- Desktop (900px and up) only: the hero heading steps up to 2.75rem and feature headings to Large Title, a deliberate Persuade-only display step above the iOS ladder; phones stay on the ladder. Below 900px it is one column with the floating bar; from 900px the hero and every feature row share one grid (text column plus a 300px phone column) so the frames line up.
+- First viewport as built: a 56px icon with a Title 3 "Groceries" wordmark beside it, and the pitch promoted to Large Title. Swapped from the planned 64px icon over a Large Title name because the pitch is the line a visitor should remember; the name is already in the tab title and the icon.
+- Frame corners scale with the frame (14% of its width, about 37px at 264px and 42px at 300px) rather than a fixed 44px, so the bezel keeps its proportions at every size.
+- Sample data uses made-up stores and brands (Warehouse Club, Corner Market, Hillside Dairy, Sunny Acres, Oven Fresh) so no real company appears on the page.
+- No concept-seed roll: the owner pinned the direction (name, welcome first, richer with real screenshots), so FORM records seed: none (pinned).
 
 ## Unresolved
 

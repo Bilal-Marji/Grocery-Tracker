@@ -140,12 +140,12 @@ export function LoginScreen({
   const needsCode = mode === 'verify' || mode === 'reset'
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-[calc(env(safe-area-inset-top)+12vh)] pb-[calc(env(safe-area-inset-bottom)+24px)]">
-      {onBack && (
+    <div className="relative mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-[calc(env(safe-area-inset-top)+12vh)] pb-[calc(env(safe-area-inset-bottom)+24px)]">
+      {onBack && !needsCode && (
         <button
           type="button"
           onClick={onBack}
-          className="press fixed top-[env(safe-area-inset-top)] left-2 z-10 flex min-h-11 items-center gap-0.5 pr-2 text-body text-tint"
+          className="press absolute top-[env(safe-area-inset-top)] left-2 z-10 flex min-h-11 items-center gap-0.5 pr-2 text-body text-tint"
         >
           <ChevronLeft aria-hidden size={26} strokeWidth={2.2} />
           Welcome
