@@ -352,12 +352,13 @@ export function forecastItem(item: ForecastItem, events: InventoryEvent[], ctx: 
   if (estimate === null) level = 0
   const confidence = levels[Math.max(0, Math.min(2, level))] ?? 'low'
 
-  // The latest amount anyone gave is "plenty" (not a count, purchase or all gone), and it still looks fine.
+  // The latest amount anyone gave is "plenty" (not a count, purchase or all gone), and it still looks
+  // fine. Shown as "Plenty" only while nothing needs buying (see below): plenty covers the next trip.
   const lastAmount = activeEvents(mine)
     .filter((e) => e.type === 'count' || e.type === 'empty' || e.type === 'purchase' || e.type === 'plenty')
     .sort(chronological)
     .at(-1)
-  const plenty = lastAmount?.type === 'plenty' && status === 'ok'
+  const saidPlentyLast = lastAmount?.type === 'plenty' && status === 'ok'
 
   const d = Math.max(0, daysBetweenIso(ctx.today, ctx.nextTrip))
   const daysLeft = estimate !== null && rate > 0 ? estimate / rate : null
@@ -428,6 +429,8 @@ export function forecastItem(item: ForecastItem, events: InventoryEvent[], ctx: 
   if (estimate !== null && confidence !== 'high' && daysSinceUpdate !== null && daysSinceUpdate > Math.max(14, 2 * packLife) && advice === 'none') {
     advice = 'check'
   }
+
+  const plenty = saidPlentyLast && advice === 'none'
 
   const reason = explain({ advice, closeCall, status, estimate, isEstimate, daysLeft, runOutDate, d, ctx, cappedForShelfLife, changed: learned.changed })
 

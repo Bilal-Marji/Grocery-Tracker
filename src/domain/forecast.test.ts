@@ -351,11 +351,21 @@ describe('"plenty" from the quick check', () => {
   it('shows "Plenty" until the next count, purchase or all gone, or until it runs low', () => {
     const said = ev('plenty', forecastItem(rice, counted, ctx).plentyQty, 0)
     expect(forecastItem(rice, [...counted, said], ctx).plenty).toBe(true)
-    expect(forecastItem(rice, [...counted, said], at(3)).plenty).toBe(true)
+    // Three days on (Saturday), with the trip still ahead: still plenty.
+    expect(forecastItem(rice, [...counted, said], { ...ctx, nowMs: NOW + 3 * DAY, today: '2026-10-24' }).plenty).toBe(true)
     expect(forecastItem(rice, [...counted, said, ev('purchase', 1000, -1)], at(2)).plenty).toBe(false)
     expect(forecastItem(rice, [...counted, said, ev('count', 2000, -1)], at(2)).plenty).toBe(false)
     expect(forecastItem(rice, [...counted, said], at(40)).plenty).toBe(false) // long since used up
     expect(forecastItem(rice, counted, ctx).plenty).toBe(false)
+  })
+
+  it('stops saying "Plenty" once the trip it covered has passed and it needs buying again', () => {
+    const said = ev('plenty', forecastItem(rice, counted, ctx).plentyQty, 0)
+    // Five days on: past Sunday's trip, with the next one a week later.
+    const nextWeek: ForecastContext = { nowMs: NOW + 5 * DAY, today: '2026-10-26', nextTrip: '2026-11-01', cycleDays: 7 }
+    const f = forecastItem(rice, [...counted, said], nextWeek)
+    expect(['trip', 'buy_soon']).toContain(f.advice)
+    expect(f.plenty).toBe(false)
   })
 
   it('never lowers an amount that is already higher', () => {

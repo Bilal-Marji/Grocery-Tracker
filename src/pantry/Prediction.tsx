@@ -41,7 +41,8 @@ export function ConfidenceMeter({ level }: { level: Confidence }) {
 
 /**
  * One "check these" row: the item, the app's current guess, and three one-tap answers.
- * Answers become real counts, which is exactly what the predictions learn from.
+ * The predictions learn from the answers: "A little" and "None" are real amounts, "Plenty" is a
+ * minimum (at least enough until after the next trip), never an invented count.
  */
 export function CheckRow({
   item,

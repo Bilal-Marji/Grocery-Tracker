@@ -110,6 +110,13 @@ describe('back-dated "all gone"', () => {
     expect(ranOutAt('milk', undone, at(17), at(20))).toEqual({ ms: at(17), adjusted: false })
   })
 
+  it('also respects a "plenty" from the quick check', () => {
+    const events = [ev('count', 1000, 10), ev('plenty', 1000, 19)]
+    const when = ranOutAt('milk', events, at(17), at(20))
+    expect(when.adjusted).toBe(true)
+    expect(foldStock(milk, [...events, empty(when.ms)]).status).toBe('out')
+  })
+
   it('still reads as gone when the purchase is dated after now (a phone clock off)', () => {
     const events = [ev('purchase', 2000, 21)]
     const when = ranOutAt('milk', events, at(17), at(20))
