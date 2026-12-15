@@ -17,9 +17,10 @@
   --ios-label-2: rgb(60 60 67 / 0.76);
   --ios-label-3: rgb(60 60 67 / 0.36);
   --ios-separator: rgb(60 60 67 / 0.2);
-  --ios-tint: #15803d;
-  --ios-tint-button: #15803d;
-  --ios-tint-soft: rgb(21 128 61 / 0.12);
+  /* A shade deeper than the icon's #15803d so green words pass 4.5:1 on grey and tinted fills. */
+  --ios-tint: #116f34;
+  --ios-tint-button: #116f34;
+  --ios-tint-soft: rgb(17 111 52 / 0.12);
   --ios-orange: #ff9500;
   --ios-orange-text: #c93400;
   --ios-red: #ff3b30;
