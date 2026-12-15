@@ -1,13 +1,14 @@
 // Current stock is a fold over the append-only event log (see supabase/migrations).
 // Phase 1 is exact bookkeeping only: what people logged. Rate-based estimation comes in Phase 2.
 
-export type EventType = 'purchase' | 'use' | 'discard' | 'count' | 'empty' | 'low' | 'lasted' | 'void'
+export type EventType = 'purchase' | 'use' | 'discard' | 'count' | 'empty' | 'low' | 'lasted' | 'void' | 'plenty'
 
 export interface InventoryEvent {
   id: string
   itemId: string
   type: EventType
-  /** Base units (count, g, ml). Meaning depends on type; null for empty / low / void. */
+  /** Base units (count, g, ml). Meaning depends on type; null for empty / low / void.
+   *  For 'plenty' it's a minimum: at least this much, enough until after the next trip. */
   qtyBase: number | null
   occurredAt: string
   recordedAt: string
@@ -84,6 +85,11 @@ export function foldStock(item: StockItem, events: InventoryEvent[]): StockState
         break
       case 'count':
         qty = amount
+        flaggedLow = false
+        break
+      case 'plenty':
+        // At least this much: raises a lower amount, never lowers a higher one.
+        qty = Math.max(qty ?? 0, amount)
         flaggedLow = false
         break
       case 'empty':

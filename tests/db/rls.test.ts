@@ -197,6 +197,11 @@ describe('inventory events are append-only and well-formed', () => {
     ['purchase of zero', { type: 'purchase', qty_base: 0 }],
     ['lasted without duration', { type: 'lasted', qty_base: 1000 }],
     ['empty with a quantity', { type: 'empty', qty_base: 3 }],
+    ['plenty without a minimum', { type: 'plenty' }],
+    ['plenty of zero', { type: 'plenty', qty_base: 0 }],
+    ['plenty below zero', { type: 'plenty', qty_base: -500 }],
+    ['plenty with a duration', { type: 'plenty', qty_base: 1000, duration_days: 3 }],
+    ['plenty past the size limit', { type: 'plenty', qty_base: 1e12 }],
     ['unknown type', { type: 'teleported' }],
   ])('rejects malformed event: %s', async (_label, fields) => {
     await expect(insertEvent(OWNER, { household_id: homeId, item_id: milkId, ...fields })).rejects.toThrow(/check/)
@@ -206,6 +211,14 @@ describe('inventory events are append-only and well-formed', () => {
     await insertEvent(OWNER, { household_id: homeId, item_id: milkId, type: 'lasted', qty_base: 1000, duration_days: 3 })
     await insertEvent(OWNER, { household_id: homeId, item_id: milkId, type: 'count', qty_base: 0 })
     await insertEvent(OWNER, { household_id: homeId, item_id: milkId, type: 'low' })
+    await insertEvent(OWNER, { household_id: homeId, item_id: milkId, type: 'plenty', qty_base: 4000 })
+  })
+
+  it('keeps "plenty" inside the household and lets it be undone', async () => {
+    await expect(insertEvent(OUTSIDER, { household_id: homeId, item_id: milkId, type: 'plenty', qty_base: 4000 })).rejects.toThrow()
+    const plentyId = await insertEvent(PARTNER, { household_id: homeId, item_id: milkId, type: 'plenty', qty_base: 4000 })
+    await insertEvent(PARTNER, { household_id: homeId, item_id: milkId, type: 'void', voids_event_id: plentyId })
+    expect(await as(db, OUTSIDER, `select * from public.inventory_event where id = $1`, [plentyId])).toHaveLength(0)
   })
 
   it('voids an event once, only for the same item, and never voids a void', async () => {

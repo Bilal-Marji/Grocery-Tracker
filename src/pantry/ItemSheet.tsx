@@ -24,6 +24,7 @@ const EVENT_LABEL: Record<string, string> = {
   empty: 'Ran out',
   low: 'Running low',
   lasted: 'Lasted',
+  plenty: 'Said there was plenty',
 }
 
 const DAY = 86_400_000
@@ -134,7 +135,7 @@ export function ItemSheet({
         <div className="min-w-0 flex-1">
           <p className={`text-headline font-semibold ${statusClass(forecast.status)}`}>{statusText(forecast.status)}</p>
           <p className="truncate text-subhead text-label-2">
-            {[forecast.estimate !== null ? amount + (forecast.isEstimate ? ' (estimate)' : '') : null, current.brand, store].filter(Boolean).join(' · ') || 'No details yet'}
+            {[forecast.plenty ? 'Plenty' : forecast.estimate !== null ? amount + (forecast.isEstimate ? ' (estimate)' : '') : null, current.brand, store].filter(Boolean).join(' · ') || 'No details yet'}
           </p>
         </div>
       </div>

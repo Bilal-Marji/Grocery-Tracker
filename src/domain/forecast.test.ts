@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkThese, forecastItem, normalCdf, normalQuantile, type ForecastContext, type ForecastItem } from './forecast'
+import { checkThese, forecastItem, normalCdf, normalQuantile, observations, type ForecastContext, type ForecastItem } from './forecast'
 import type { EventType, InventoryEvent } from './stock'
 
 const DAY = 86_400_000
@@ -250,5 +250,60 @@ describe('bad quantities', () => {
       expect(f.estimate === null || (Number.isFinite(f.estimate) && f.estimate >= 0)).toBe(true)
       expect(Number.isFinite(f.packages)).toBe(true)
     }
+  })
+})
+
+describe('"plenty" from the quick check', () => {
+  // A slow item on its starting guess (a 1 kg bag lasting about two weeks), counted full two days ago:
+  // the app isn't sure, so it asks.
+  const rice: ForecastItem = { ...milk, packageQty: 1000, priorDaysPerPackage: 14, importance: 'normal', perishable: false, shelfLifeDays: null }
+  const counted = [ev('count', 1000, 2)]
+  const at = (daysLater: number): ForecastContext => ({ ...ctx, nowMs: NOW + daysLater * DAY })
+
+  it('takes the item off the list and stops asking, with no exact count invented', () => {
+    const before = forecastItem(rice, counted, ctx)
+    expect(['check', 'trip']).toContain(before.advice)
+    const after = forecastItem(rice, [...counted, ev('plenty', before.plentyQty, 0)], ctx)
+    expect(after.advice).toBe('none')
+    expect(after.isEstimate).toBe(true)
+    expect(after.estimate).toBeCloseTo(before.plentyQty, 0)
+    expect(checkThese([{ id: 'milk', importance: 'normal', archived: false }], new Map([['milk', after]]), new Set())).toEqual([])
+  })
+
+  it('stays off the list later that day, and is not asked about again within the week', () => {
+    const before = forecastItem(rice, counted, ctx)
+    const events = [...counted, ev('plenty', before.plentyQty, 0)]
+    expect(forecastItem(rice, events, at(0.25)).advice).toBe('none')
+    expect(forecastItem(rice, events, at(3)).advice).not.toBe('check')
+  })
+
+  it('shows "Plenty" until the next count, purchase or all gone, or until it runs low', () => {
+    const said = ev('plenty', forecastItem(rice, counted, ctx).plentyQty, 0)
+    expect(forecastItem(rice, [...counted, said], ctx).plenty).toBe(true)
+    expect(forecastItem(rice, [...counted, said], at(3)).plenty).toBe(true)
+    expect(forecastItem(rice, [...counted, said, ev('purchase', 1000, -1)], at(2)).plenty).toBe(false)
+    expect(forecastItem(rice, [...counted, said, ev('count', 2000, -1)], at(2)).plenty).toBe(false)
+    expect(forecastItem(rice, [...counted, said], at(40)).plenty).toBe(false) // long since used up
+    expect(forecastItem(rice, counted, ctx).plenty).toBe(false)
+  })
+
+  it('never lowers an amount that is already higher', () => {
+    const f = forecastItem(rice, [ev('count', 5000, 1), ev('plenty', 1000, 0)], ctx)
+    expect(f.estimate).toBeGreaterThan(4500)
+  })
+
+  it('is never learned from as a count', () => {
+    // Count a bag, say "plenty" (at least 1 bag) five days later, count half a bag five days after that.
+    // As a count, "plenty" would add a made-up interval; as a minimum it adds nothing.
+    const asMinimum = observations(rice, [ev('count', 1000, 10), ev('plenty', 1000, 5), ev('count', 500, 0)], NOW)
+    const without = observations(rice, [ev('count', 1000, 10), ev('count', 500, 0)], NOW)
+    expect(asMinimum).toEqual(without)
+  })
+
+  it('throws away a stretch it contradicts instead of learning from it', () => {
+    // Counted 1 bag, then "plenty" says at least 3 bags with nothing bought: the count was off.
+    // Learning "half a bag in 10 days" from that count would make the app think rice lasts too long.
+    const obs = observations(rice, [ev('count', 1000, 10), ev('plenty', 3000, 5), ev('count', 500, 0)], NOW)
+    expect(obs).toEqual([])
   })
 })

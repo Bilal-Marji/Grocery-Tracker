@@ -11,6 +11,14 @@ function ev(type: EventType, qtyBase: number | null, day: number, extra: Partial
 }
 
 describe('stock fold', () => {
+  it('treats "plenty" as a minimum: raises a lower amount, keeps a higher one', () => {
+    expect(foldStock(milk, [ev('count', 500, 1), ev('plenty', 4000, 2)]).qty).toBe(4000)
+    expect(foldStock(milk, [ev('count', 6000, 1), ev('plenty', 4000, 2)]).qty).toBe(6000)
+    expect(foldStock(milk, [ev('plenty', 4000, 2)]).status).toBe('ok')
+    const low = foldStock(milk, [ev('count', 500, 1), ev('low', null, 2), ev('plenty', 4000, 3)])
+    expect(low.status).toBe('ok')
+  })
+
   it('is unknown before anyone logs anything', () => {
     expect(foldStock(milk, []).status).toBe('unknown')
   })
