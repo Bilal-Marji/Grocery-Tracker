@@ -13,6 +13,7 @@ import { checkThese, forecastAll } from '../domain/forecast'
 import { localDateIn, nextShoppingDate } from '../domain/schedule'
 import { STAPLES } from '../domain/staples'
 import { LoginScreen } from '../auth/LoginScreen'
+import { LaunchScreen } from '../ui/ios/Screen'
 import { LegalPage } from '../legal/LegalPage'
 import { PRIVACY, TERMS } from '../legal/documents'
 import { WelcomeScreen } from '../welcome/WelcomeScreen'
@@ -229,6 +230,7 @@ function PreviewTabs({ empty }: { empty: boolean }) {
 }
 
 export function PreviewApp({ screen }: { screen: string }) {
+  if (screen === 'launch') return <LaunchScreen still={new URLSearchParams(window.location.search).has('still')} />
   if (screen === 'login') return <LoginScreen client={fakeClient(false)} />
   if (screen === 'signup') return <LoginScreen client={fakeClient(false)} initialMode="signup" onBack={() => undefined} />
   if (screen === 'welcome' || screen === 'invited') return <WelcomeScreen invited={screen === 'invited'} onCreate={() => undefined} onSignIn={() => undefined} />

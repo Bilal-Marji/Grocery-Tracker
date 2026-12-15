@@ -37,6 +37,7 @@ Cloudflare Turnstile check and per-network rate limits keep scripts out (see
 | `npm run typecheck` | TypeScript check |
 | `npm run build` | Production build into `dist/` |
 | `npm run icons` | Regenerate app icons from `public/favicon.svg` |
+| `npm run launch-images` | Regenerate the iPhone launch images in `public/launch` from the loading skeleton (needs `npm run dev` running and `npm install` in `trailer/`) |
 | `npm run db:push` | Apply `supabase/migrations` to the linked Supabase project |
 | `npx supabase config push` | Apply `supabase/config.toml` (auth settings, email templates) to the linked project |
 | `npm run db:types` | Regenerate `src/lib/database.types.ts` from the linked project |

@@ -230,6 +230,10 @@ Continuous, friendly rounding: 20px on inset groups and summary cards, 8px on ic
 - **Press:** scale to 97% on touch-down (90ms ease-out), spring back with overshoot (340ms, `cubic-bezier(0.34, 1.45, 0.64, 1)`). Reduced Motion removes the movement.
 - **Reduce Motion:** on with the phone's setting or the per-phone "Reduce Motion" switch in Household (`src/lib/motion.ts`, the `reduce-motion:` variant). Movement goes, fades stay: sheets fade in place (250ms), a tab you switch to fades in (200ms), presses dim without shrinking, the Undo toast and check marks fade without moving, the welcome phone fades in. Anything that follows a finger (sheet drag, tab swipe, swipe rows) still follows it.
 
+### Loading and launch
+- **Loading skeleton:** while the session or household loads, the empty shape of Today: large-title and subtitle bars, the Next Trip, Quick check and Grocery List cards as control-fill bars on white groups, and the tab bar capsule with placeholder icons. A gentle opacity pulse, no shimmer sweep. `LaunchScreen` in `src/ui/ios/Screen.tsx`.
+- **Launch images:** the installed app opens on screenshots of that same skeleton (light and dark, every iPhone size from the 13 on, `public/launch`, `npm run launch-images`), so the hand-off into the app has no jump and no white flash. Regenerate them whenever the skeleton, Today's layout or the colours change.
+
 ### Navigation
 - **Large title bar:** large title in the content; once it scrolls under the 44px bar, the bar turns to glass with a hairline and an inline Headline title.
 - **Swipe between tabs:** each tab is a full-height page with its own scroll position; swiping sideways moves the page 1:1 with the finger, rubber-bands past the first and last tab, and settles on the neighbour after a flick or a third of the screen (420ms ease-ios). On rows that have their own swipe actions, only a swipe starting at the screen edge (28px) changes tab. Large-title bars are sticky inside each page.
