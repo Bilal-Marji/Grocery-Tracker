@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkThese, forecastItem, normalCdf, normalQuantile, observations, type ForecastContext, type ForecastItem } from './forecast'
+import { deriveList } from './list'
 import type { EventType, InventoryEvent } from './stock'
 
 const DAY = 86_400_000
@@ -176,6 +177,42 @@ describe('check these', () => {
     expect(picked).toHaveLength(5)
     expect(picked[0]).toBe('g')
     expect(picked).not.toContain('a')
+  })
+})
+
+describe('close calls', () => {
+  // A slow item on its starting guess (a 1 kg bag lasting about two weeks), counted full two days ago.
+  // At the best guess it won't last the trip plus a week, but a slower rate would say it does.
+  const rice: ForecastItem = { ...milk, id: 'rice', packageQty: 1000, priorDaysPerPackage: 14, importance: 'normal', perishable: false, shelfLifeDays: null }
+  const counted = (daysAgo: number) => [{ ...ev('count', 1000, daysAgo), itemId: 'rice' }]
+  const riceItem = { id: 'rice', name: 'Rice', archived: false }
+
+  it('keeps an item the best guess says to buy on the list, marked as a close call', () => {
+    const f = forecastItem(rice, counted(2), ctx)
+    expect(f.confidence).toBe('low')
+    expect(f.advice).toBe('trip')
+    expect(f.closeCall).toBe(true)
+    expect(f.reason).toContain('close call')
+    const list = deriveList([riceItem], new Map(), [], new Map([['rice', f]]))
+    expect(list).toMatchObject([{ itemId: 'rice', reason: 'predicted' }])
+  })
+
+  it('asks about a close call while it is on the list, not after someone removed it', () => {
+    const forecasts = new Map([['rice', forecastItem(rice, counted(2), ctx)]])
+    const items = [{ id: 'rice', importance: 'normal' as const, archived: false }]
+    expect(checkThese(items, forecasts, new Set(['rice']))).toEqual(['rice'])
+    expect(checkThese(items, forecasts, new Set())).toEqual([])
+  })
+
+  it('still just asks (off the list) when the best guess says it will last', () => {
+    const f = forecastItem({ ...rice, priorDaysPerPackage: 21 }, counted(2), ctx)
+    expect(f.advice).toBe('check')
+    expect(f.closeCall).toBe(false)
+    expect(deriveList([riceItem], new Map(), [], new Map([['rice', f]]))).toEqual([])
+  })
+
+  it('does not ask about an item that was just counted', () => {
+    expect(forecastItem(rice, counted(1), ctx).closeCall).toBe(false)
   })
 })
 
