@@ -76,7 +76,7 @@ export function CheckRow({
       <button type="button" onPointerDown={() => playSound('tap')} onClick={onOpen} className="flex items-baseline justify-between gap-3 text-left">
         <span className="truncate">{item.name}</span>
         <span className="shrink-0 text-subhead text-label-2">
-          {forecast?.plenty ? 'Last said: plenty' : forecast?.estimate == null ? 'No idea yet' : `Guess: ${formatOnHand(forecast.estimate, item.baseUnit, item.pkg, true).replace(/^About /, '')}`}
+          {forecast?.estimate == null ? 'No idea yet' : `Guess: ${formatOnHand(forecast.estimate, item.baseUnit, item.pkg, true).replace(/^About /, '')}`}
         </span>
       </button>
       <div className="flex gap-2" role="group" aria-label={`How much ${item.name} is there?`}>

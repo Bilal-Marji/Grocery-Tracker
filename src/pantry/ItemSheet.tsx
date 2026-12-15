@@ -109,13 +109,14 @@ export function ItemSheet({
     onLogged(message, id)
     onClose()
   }
-  // "All gone" dated before the latest purchase or count would be undone by it, so it lands midway
+  // "All gone" dated before the latest purchase, count or "plenty" would be undone by it, so it lands midway
   // between that and now instead. Those choices say so rather than hiding.
   const lastRestocked = lastRestock(current.id, data.events)
   const whenNote = (daysAgo: number) => {
     const now = Date.now()
     if (!ranOutAt(current.id, data.events, now - daysAgo * DAY, now).adjusted) return undefined
-    return `That's before it was ${lastRestocked?.type === 'count' ? 'counted' : 'bought'}`
+    const what = lastRestocked?.type === 'count' ? 'it was counted' : lastRestocked?.type === 'plenty' ? 'someone said there was plenty' : 'it was bought'
+    return `That's before ${what}`
   }
   const ranOut = (daysAgo: number, label: string) => {
     playSound('select')
