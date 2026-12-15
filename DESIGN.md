@@ -2,7 +2,7 @@
 name: Groceries
 description: A household grocery tracker that feels like a first-party iPhone app.
 colors:
-  tint: "#15803d"
+  tint: "#116f34"
   tint-dark: "#30d158"
   tint-button-dark: "#1f7a35"
   grouped-background: "#f2f2f7"
@@ -84,7 +84,7 @@ components:
     height: "50px"
     padding: "0 20px"
   button-tinted:
-    backgroundColor: "rgb(21 128 61 / 0.12)"
+    backgroundColor: "rgb(17 111 52 / 0.12)"
     textColor: "{colors.tint}"
     typography: "{typography.headline}"
     rounded: "{rounded.capsule}"
@@ -131,7 +131,7 @@ Type follows the iOS text-style ladder and grows with the phone's text size, but
 A restrained iOS palette: neutral grouped surfaces, one green tint, and a few semantic system colours that always mean the same thing.
 
 ### Primary
-- **Basket Green** (light `tint`, dark `tint-dark`): every interactive element (buttons, links, selected tab, invite rows) and the trip category. Matches the app icon. In dark mode, filled buttons use the deeper `tint-button-dark` so white labels keep 4.5:1.
+- **Basket Green** (light `tint`, dark `tint-dark`): every interactive element (buttons, links, selected tab, invite rows) and the trip category. A shade deeper than the app icon's green (#15803d) so green words keep 4.5:1 on the grey field and on tinted fills (lowest pair 4.74:1). In dark mode, filled buttons use the deeper `tint-button-dark` so white labels keep 4.5:1.
 
 ### Secondary
 - **Pantry Orange** (`pantry-orange` fills, `pantry-orange-text` for words): the pantry category and, from Phase 1, running-low states.
