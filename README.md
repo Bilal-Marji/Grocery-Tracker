@@ -7,6 +7,13 @@ item is used, and keeps a living shopping list for the weekly trip. Installed on
 Anyone can use it at https://app.grocerytrack.workers.dev, or run their own copy (see
 [Run your own copy](#run-your-own-copy)).
 
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="public/welcome/today-dark.webp"><img src="public/welcome/today-light.webp" width="200" alt="Today screen"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="public/welcome/pantry-dark.webp"><img src="public/welcome/pantry-light.webp" width="200" alt="Pantry screen"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="public/welcome/list-dark.webp"><img src="public/welcome/list-light.webp" width="200" alt="Grocery list"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="public/welcome/trip-dark.webp"><img src="public/welcome/trip-light.webp" width="200" alt="Shopping trip"></picture>
+</p>
+
 **Stack:** React + Vite + TypeScript + Tailwind (installable PWA) · Supabase (Postgres, Row Level
 Security, email + password auth with emailed 6-digit codes, Realtime) · Cloudflare Workers static-assets hosting. All free tiers.
 
