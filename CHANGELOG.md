@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.0.0 (2026-12-22)
+## 0.1.0-alpha (2026-12-22)
 
-First release. Groceries keeps an estimated inventory for a household, learns how fast each item gets used and builds the shopping list for the weekly trip. Live at https://app.grocerytrack.workers.dev.
+First alpha release. Groceries keeps an estimated inventory for a household, learns how fast each item gets used and builds the shopping list for the weekly trip. Live at https://app.grocerytrack.workers.dev.
 
 ### Households
 - Admins approve who joins, and each household has a member cap (#4, #5)

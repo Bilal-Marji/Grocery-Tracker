@@ -7,7 +7,7 @@ item is used, and keeps a living shopping list for the weekly trip. Installed on
 Anyone can use it at https://app.grocerytrack.workers.dev, or run their own copy (see
 [Run your own copy](#run-your-own-copy)).
 
-Latest release: [v1.0.0](https://github.com/Bilal-Marji/Grocery-Tracker/releases/tag/v1.0.0) · [Changelog](CHANGELOG.md)
+Latest release: [v0.1.0-alpha](https://github.com/Bilal-Marji/Grocery-Tracker/releases/tag/v0.1.0-alpha) · [Changelog](CHANGELOG.md)
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="public/welcome/today-dark.webp"><img src="public/welcome/today-light.webp" width="200" alt="Today screen"></picture>
